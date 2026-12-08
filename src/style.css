@@ -1,0 +1,54 @@
+:root {
+  --bg: #f6f5f2;
+  --card: #ffffff;
+  --text: #1d1d1b;
+  --muted: #6b6a66;
+  --line: #e3e1dc;
+  --accent: #0f6e5a;
+  --accent-text: #ffffff;
+  --rec: #c2382b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615;
+    --card: #1f1f1d;
+    --text: #ecebe7;
+    --muted: #a09e98;
+    --line: #34332f;
+    --accent: #3fb595;
+    --accent-text: #0d1f1a;
+    --rec: #ff6b5b;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Sukhumvit Set", "Noto Sans Thai", sans-serif;
+}
+main { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1rem; margin: 0; }
+.sub, .hint, footer { color: var(--muted); font-size: 0.9rem; }
+.sub { margin: 4px 0 24px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+progress { width: 100%; height: 6px; margin-top: 10px; accent-color: var(--accent); }
+progress[hidden] { display: none; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; }
+button, .button {
+  font: inherit; cursor: pointer; border-radius: 8px; padding: 10px 18px;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text);
+}
+.button { background: transparent; color: var(--accent); }
+button:disabled, .button.disabled { opacity: 0.45; cursor: not-allowed; }
+button.recording { background: var(--rec); border-color: var(--rec); }
+button.link { background: none; border: none; padding: 0; color: var(--accent); font-size: 0.9rem; }
+.hint { margin: 10px 0 0; }
+.output { min-height: 6em; margin-top: 10px; white-space: pre-wrap; font-size: 1.1rem; }
+.output:empty::before { content: "Your transcript will appear here."; color: var(--muted); }
+body.dragging main { outline: 2px dashed var(--accent); outline-offset: 8px; border-radius: 12px; }
+footer a { color: inherit; }

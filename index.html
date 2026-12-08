@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thai Speech to Text</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Thai speech to text</h1>
+        <p class="sub">OpenThai2.1 ASR Edge, running entirely in this browser. Audio never leaves your device.</p>
+      </header>
+
+      <section class="card" id="model">
+        <div class="row">
+          <span id="status">Loading model…</span>
+          <button id="clear" class="link" type="button">Clear cached model</button>
+        </div>
+        <progress id="progress" max="1" value="0"></progress>
+      </section>
+
+      <section class="card">
+        <div class="actions">
+          <button id="record" type="button" disabled>● Record</button>
+          <label class="button" id="pick">
+            Choose audio file
+            <input id="file" type="file" accept="audio/*,video/*" hidden disabled />
+          </label>
+        </div>
+        <p class="hint">Or drop an audio file anywhere on the page.</p>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>Transcript</h2>
+          <button id="copy" class="link" type="button" disabled>Copy</button>
+        </div>
+        <div id="output" class="output" aria-live="polite"></div>
+        <p id="stats" class="hint"></p>
+      </section>
+
+      <footer>
+        Model: <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205" target="_blank" rel="noopener">iapp/OpenThai2.1-ASR-Edge-20261205</a>
+        by iApp Technology, OpenThai Community License 1.0.
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
