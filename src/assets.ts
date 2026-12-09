@@ -1,26 +1,23 @@
 /** Downloads model files once and keeps them in the Cache API, so later visits load offline. */
-export const MODEL_REPO = 'iapp/OpenThai2.1-ASR-Edge-20261205';
-const BASE = `https://huggingface.co/${MODEL_REPO}/resolve/main/onnx/`;
-const CACHE = 'openthai-asr-edge-v1';
+const CACHE = 'stt-models-v1';
 
-export type Progress = (file: string, loaded: number, total: number) => void;
+export type Progress = (loaded: number, total: number) => void;
 
-export async function fetchAsset(name: string, onProgress?: Progress): Promise<ArrayBuffer> {
-  const url = BASE + name;
+export async function fetchAsset(url: string, onProgress?: Progress): Promise<ArrayBuffer> {
   let cache: Cache | undefined;
   try {
     cache = await caches.open(CACHE);
     const hit = await cache.match(url);
     if (hit) {
       const b = await hit.arrayBuffer();
-      onProgress?.(name, b.byteLength, b.byteLength);
+      onProgress?.(b.byteLength, b.byteLength);
       return b;
     }
   } catch {
     cache = undefined; // no Cache API (e.g. insecure context): just download
   }
   const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`${name}: HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw new Error(`${url}: HTTP ${res.status}`);
   const total = Number(res.headers.get('content-length')) || 0;
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -30,7 +27,7 @@ export async function fetchAsset(name: string, onProgress?: Progress): Promise<A
     if (done) break;
     chunks.push(value);
     loaded += value.byteLength;
-    onProgress?.(name, loaded, total);
+    onProgress?.(loaded, total);
   }
   const out = new Uint8Array(loaded);
   let o = 0;
@@ -43,6 +40,14 @@ export async function fetchAsset(name: string, onProgress?: Progress): Promise<A
   return out.buffer;
 }
 
+/** Download several files with one combined progress callback. */
+export async function fetchAll(urls: string[], onProgress?: Progress): Promise<ArrayBuffer[]> {
+  const loaded = new Array(urls.length).fill(0), total = new Array(urls.length).fill(0);
+  const report = () => onProgress?.(loaded.reduce((a, b) => a + b, 0), total.reduce((a, b) => a + b, 0));
+  return Promise.all(urls.map((u, i) => fetchAsset(u, (l, t) => { loaded[i] = l; total[i] = t; report(); })));
+}
+
 export async function clearModelCache(): Promise<void> {
   await caches.delete(CACHE);
+  await caches.delete('openthai-asr-edge-v1'); // the first prototype's cache
 }

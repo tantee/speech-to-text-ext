@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ctcGreedy } from '../src/asr/ctc';
-import { parseNpy } from '../src/asr/npz';
-import { splitAtPauses } from '../src/asr/segment';
-import { SentencePieceDecoder } from '../src/asr/tokenizer';
+import { ctcGreedy } from '../src/models/openthai/ctc';
+import { parseNpy } from '../src/models/openthai/npz';
+import { splitAtPauses } from '../src/models/openthai/segment';
+import { SentencePieceDecoder } from '../src/models/openthai/tokenizer';
 
 describe('ctcGreedy', () => {
   it('merges repeats and drops blanks', () => {

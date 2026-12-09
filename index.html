@@ -10,23 +10,36 @@
     <main>
       <header>
         <h1>Thai speech to text</h1>
-        <p class="sub">OpenThai2.1 ASR Edge, running entirely in this browser. Audio never leaves your device.</p>
+        <p class="sub">Edge models running entirely in this browser, on the CPU. Audio never leaves your device.</p>
       </header>
 
       <section class="card" id="model">
+        <label class="field">
+          <span>Model</span>
+          <select id="model-select"></select>
+        </label>
+        <p id="model-info" class="hint"></p>
         <div class="row">
-          <span id="status">Loading model…</span>
-          <button id="clear" class="link" type="button">Clear cached model</button>
+          <span id="status">Choose a model.</span>
+          <button id="clear" class="link" type="button">Clear cached models</button>
         </div>
-        <progress id="progress" max="1" value="0"></progress>
+        <progress id="progress" max="1" value="0" hidden></progress>
       </section>
 
       <section class="card">
         <div class="actions">
-          <button id="record" type="button" disabled>● Record</button>
-          <label class="button" id="pick">
-            Choose audio file
+          <button id="mic" type="button" disabled>● Start live</button>
+          <label class="button disabled" id="pick">
+            Transcribe a file
             <input id="file" type="file" accept="audio/*,video/*" hidden disabled />
+          </label>
+          <label class="field inline">
+            <span>File mode</span>
+            <select id="file-mode">
+              <option value="whole">Whole file</option>
+              <option value="stream-fast">As a stream, fast</option>
+              <option value="stream-live">As a stream, real time</option>
+            </select>
           </label>
         </div>
         <p class="hint">Or drop an audio file anywhere on the page.</p>
@@ -37,13 +50,15 @@
           <h2>Transcript</h2>
           <button id="copy" class="link" type="button" disabled>Copy</button>
         </div>
-        <div id="output" class="output" aria-live="polite"></div>
+        <div id="output" class="output" aria-live="polite"><span id="final"></span><span id="partial" class="partial"></span></div>
         <p id="stats" class="hint"></p>
       </section>
 
       <footer>
-        Model: <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205" target="_blank" rel="noopener">iapp/OpenThai2.1-ASR-Edge-20261205</a>
-        by iApp Technology, OpenThai Community License 1.0.
+        Models: <a href="https://huggingface.co/paxalabs/paxa-poopeyasr-50m" target="_blank" rel="noopener">Paxa PoopeyASR</a> by Paxa Labs
+        (CC BY-SA 4.0, converted to ONNX), and
+        <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205" target="_blank" rel="noopener">OpenThai2.1 ASR Edge</a>
+        by iApp Technology (OpenThai Community License 1.0).
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

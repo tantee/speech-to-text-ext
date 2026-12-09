@@ -1,60 +1,83 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/wasm';
-import { fetchAsset } from './asr/assets';
-import { EdgeAsrCtc, type ModelMeta } from './asr/engine';
+import { loadModel } from './models/registry';
+import type { Recognizer, StreamSession, StreamUpdate } from './models/types';
 
 export type WorkerIn =
-  | { type: 'load'; threads?: number }
-  | { type: 'transcribe'; id: number; audio: Float32Array };
+  | { type: 'load'; model: string; threads?: number }
+  | { type: 'start' }
+  | { type: 'audio'; samples: Float32Array }
+  | { type: 'stop' }
+  | { type: 'file'; audio: Float32Array };
+
+export interface Stats { audioS: number; procS: number }
 
 export type WorkerOut =
-  | { type: 'progress'; file: string; loaded: number; total: number }
-  | { type: 'ready'; threads: number; loadMs: number }
-  | { type: 'piece'; id: number; text: string; done: number; total: number }
-  | { type: 'result'; id: number; text: string; ms: number; audioS: number }
-  | { type: 'error'; id?: number; message: string };
+  | { type: 'progress'; loaded: number; total: number }
+  | { type: 'ready'; model: string; threads: number; loadMs: number }
+  | { type: 'update'; update: StreamUpdate; stats: Stats }
+  | { type: 'done'; update: StreamUpdate; stats: Stats }
+  | { type: 'error'; message: string };
 
 const post = (m: WorkerOut) => (self as DedicatedWorkerGlobalScope).postMessage(m);
-let asr: Promise<EdgeAsrCtc> | undefined;
+const SR = 16000;
+let rec: Recognizer | undefined;
+let session: StreamSession | undefined;
+let stats: Stats = { audioS: 0, procS: 0 };
+let threadsSet = false;
 
-async function load(requested?: number): Promise<EdgeAsrCtc> {
-  const t0 = performance.now();
-  // multi-threaded WASM needs SharedArrayBuffer, which needs a cross-origin isolated page (COOP/COEP headers)
-  const threads = self.crossOriginIsolated ? (requested ?? Math.min(navigator.hardwareConcurrency || 4, 8)) : 1;
-  ort.env.wasm.numThreads = threads;
-  ort.env.wasm.wasmPaths = new URL('ort/', new URL(import.meta.env.BASE_URL, self.location.origin)).href; // see scripts/copy-ort.mjs
-  const progress = (file: string, loaded: number, total: number) => post({ type: 'progress', file, loaded, total });
-  const [meta, frontendNpz, tokenizer, model] = await Promise.all([
-    fetchAsset('meta.json').then((b) => JSON.parse(new TextDecoder().decode(b)) as ModelMeta),
-    fetchAsset('frontend.npz'),
-    fetchAsset('tokenizer.model'),
-    fetchAsset('ctc.onnx', progress),
-  ]);
-  const session = await ort.InferenceSession.create(new Uint8Array(model), {
-    executionProviders: ['wasm'],
-    graphOptimizationLevel: 'all',
-  });
-  const engine = new EdgeAsrCtc(session, ort.Tensor, meta, { frontendNpz, tokenizer });
-  post({ type: 'ready', threads, loadMs: performance.now() - t0 });
-  return engine;
-}
-
-self.onmessage = async (e: MessageEvent<WorkerIn>) => {
-  const msg = e.data;
-  if (msg.type === 'load') {
-    asr ??= load(msg.threads);
-    asr.catch((err) => { asr = undefined; post({ type: 'error', message: String(err?.message ?? err) }); });
-    return;
-  }
-  try {
-    asr ??= load();
-    const engine = await asr;
-    const t0 = performance.now();
-    const text = await engine.transcribeLong(msg.audio, {
-      onPiece: (t, done, total) => post({ type: 'piece', id: msg.id, text: t, done, total }),
-    });
-    post({ type: 'result', id: msg.id, text, ms: performance.now() - t0, audioS: msg.audio.length / engine.meta.sample_rate });
-  } catch (err) {
-    post({ type: 'error', id: msg.id, message: String((err as Error)?.message ?? err) });
-  }
+// messages are handled one at a time, in order: a stream's audio must reach the model in sequence
+let queue = Promise.resolve();
+self.onmessage = (e: MessageEvent<WorkerIn>) => {
+  queue = queue.then(() => handle(e.data)).catch((err) => post({ type: 'error', message: String((err as Error)?.message ?? err) }));
 };
+
+async function handle(msg: WorkerIn) {
+  switch (msg.type) {
+    case 'load': {
+      const t0 = performance.now();
+      if (!threadsSet) {
+        // multi-threaded WASM needs SharedArrayBuffer, which needs a cross-origin isolated page (COOP/COEP headers)
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? (msg.threads ?? Math.min(navigator.hardwareConcurrency || 4, 8)) : 1;
+        ort.env.wasm.wasmPaths = new URL('ort/', new URL(import.meta.env.BASE_URL, self.location.origin)).href; // see scripts/copy-ort.mjs
+        threadsSet = true;
+      }
+      session = undefined;
+      await rec?.dispose();
+      rec = undefined;
+      rec = await loadModel(msg.model, ort, (loaded, total) => post({ type: 'progress', loaded, total }));
+      post({ type: 'ready', model: msg.model, threads: ort.env.wasm.numThreads ?? 1, loadMs: performance.now() - t0 });
+      return;
+    }
+    case 'start':
+      if (!rec) throw new Error('no model loaded');
+      session = rec.stream();
+      stats = { audioS: 0, procS: 0 };
+      return;
+    case 'audio': {
+      if (!session) return;
+      const t0 = performance.now();
+      const update = await session.feed(msg.samples);
+      stats.audioS += msg.samples.length / SR;
+      stats.procS += (performance.now() - t0) / 1000;
+      post({ type: 'update', update, stats });
+      return;
+    }
+    case 'stop': {
+      if (!session) return;
+      const t0 = performance.now();
+      const update = await session.finish();
+      stats.procS += (performance.now() - t0) / 1000;
+      session = undefined;
+      post({ type: 'done', update, stats });
+      return;
+    }
+    case 'file': {
+      if (!rec) throw new Error('no model loaded');
+      const t0 = performance.now();
+      const text = await rec.transcribe(msg.audio);
+      post({ type: 'done', update: { final: text, partial: '' }, stats: { audioS: msg.audio.length / SR, procS: (performance.now() - t0) / 1000 } });
+      return;
+    }
+  }
+}
