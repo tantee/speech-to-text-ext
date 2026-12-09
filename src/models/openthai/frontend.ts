@@ -25,6 +25,9 @@ export class Frontend {
     if (n_fft & (n_fft - 1)) throw new Error('n_fft must be a power of two');
     this.bins = n_fft / 2 + 1;
     if (fb.length !== cfg.n_mels * this.bins) throw new Error('filterbank shape mismatch');
+    this.re = new Float64Array(n_fft);
+    this.im = new Float64Array(n_fft);
+    this.power = new Float64Array(n_fft / 2 + 1);
     this.window = new Float32Array(n_fft);
     this.window.set(win, (n_fft - cfg.win) >> 1);
     this.cos = new Float64Array(n_fft / 2);
@@ -48,7 +51,7 @@ export class Frontend {
   }
 
   compute(audio: Float32Array): { features: Float32Array; frames: number } {
-    const { n_fft, hop, preemph, mag_power, log_guard, n_mels } = this.cfg;
+    const { n_fft, preemph, n_mels } = this.cfg;
     const n = audio.length;
     const nFrames = this.frames(n);
     const pad = n_fft >> 1;
@@ -66,33 +69,12 @@ export class Frontend {
       padded[pad + n - 1 + i] = x[reflect(n - 1 - i, n)];
     }
 
-    const re = new Float64Array(n_fft);
-    const im = new Float64Array(n_fft);
-    const power = new Float64Array(this.bins);
     const mel = new Float32Array(n_mels * nFrames);
-    const available = Math.floor((padded.length - n_fft) / hop) + 1;
-
+    const row = new Float32Array(n_mels);
+    const get = (i: number) => padded[i];
     for (let t = 0; t < nFrames; t++) {
-      if (t < available) {
-        const off = t * hop;
-        for (let i = 0; i < n_fft; i++) {
-          re[this.rev[i]] = Math.fround(padded[off + i] * this.window[i]);
-          im[i] = 0;
-        }
-        this.fft(re, im);
-        for (let k = 0; k < this.bins; k++) {
-          const r = Math.fround(re[k]), m = Math.fround(im[k]);
-          let p = Math.fround(r * r) + Math.fround(m * m);
-          if (mag_power !== 2) p = Math.sqrt(p) ** mag_power;
-          power[k] = p;
-        }
-      } else power.fill(0);
-      for (let m = 0; m < n_mels; m++) {
-        let s = 0;
-        const row = m * this.bins;
-        for (let k = 0; k < this.bins; k++) s += power[k] * this.fb[row + k];
-        mel[m * nFrames + t] = Math.log(s + log_guard);
-      }
+      this.logMelRow(get, t, row);
+      for (let m = 0; m < n_mels; m++) mel[m * nFrames + t] = row[m];
     }
 
     // per-feature normalisation (std with n-1, plus 1e-5)
@@ -108,6 +90,37 @@ export class Frontend {
       for (let t = 0; t < nFrames; t++) mel[row + t] = (mel[row + t] - mean) / std;
     }
     return { features: mel, frames: nFrames };
+  }
+
+  private readonly re: Float64Array;
+  private readonly im: Float64Array;
+  private readonly power: Float64Array;
+
+  /**
+   * Log-mel values of frame t into `out` [n_mels]. `padded(i)` is sample i of the pre-emphasised, reflect-padded
+   * signal (frame t covers padded(t * hop) .. padded(t * hop + n_fft - 1)).
+   */
+  logMelRow(padded: (i: number) => number, t: number, out: Float32Array): void {
+    const { n_fft, hop, mag_power, log_guard, n_mels } = this.cfg;
+    const re = this.re, im = this.im, power = this.power;
+    const off = t * hop;
+    for (let i = 0; i < n_fft; i++) {
+      re[this.rev[i]] = Math.fround(padded(off + i) * this.window[i]);
+      im[i] = 0;
+    }
+    this.fft(re, im);
+    for (let k = 0; k < this.bins; k++) {
+      const r = Math.fround(re[k]), m = Math.fround(im[k]);
+      let p = Math.fround(r * r) + Math.fround(m * m);
+      if (mag_power !== 2) p = Math.sqrt(p) ** mag_power;
+      power[k] = p;
+    }
+    for (let m = 0; m < n_mels; m++) {
+      let s = 0;
+      const row = m * this.bins;
+      for (let k = 0; k < this.bins; k++) s += power[k] * this.fb[row + k];
+      out[m] = Math.log(s + log_guard);
+    }
   }
 
   /** In-place iterative radix-2 FFT; input must already be in bit-reversed order. */
