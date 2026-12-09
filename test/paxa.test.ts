@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ort from 'onnxruntime-web';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { melWhole } from '../src/models/paxa/mel';
 import { PaxaModel, type PaxaConfig, type PaxaGraphs } from '../src/models/paxa/paxa';
 import { buf, readWav16 } from './helpers';
@@ -13,15 +13,19 @@ import { buf, readWav16 } from './helpers';
 const onnxDir = process.env.PAXA_ONNX_DIR, refDir = process.env.PAXA_REF_DIR;
 const suffix = process.env.PAXA_SUFFIX ?? '.onnx';
 
-describe.skipIf(!onnxDir || !refDir)('Paxa port vs infer.py', async () => {
-  ort.env.wasm.numThreads = 1;
-  const ref = JSON.parse(readFileSync(join(refDir!, 'ref.json'), 'utf8')) as Record<string, { whole: { text: string }; stream: { text: string; syllables: unknown[] } }>;
-  const load = (g: string) => ort.InferenceSession.create(new Uint8Array(buf(join(onnxDir!, g + suffix))), { executionProviders: ['wasm'] });
-  const names = ['front', 'pos', 'frames', 'cut', 'read'] as const;
-  const sessions = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)]))) as PaxaGraphs;
-  const cfg = JSON.parse(readFileSync(join(onnxDir!, 'config.json'), 'utf8')) as PaxaConfig;
-  const model = new PaxaModel(sessions, ort.Tensor, cfg);
-  const clips = readdirSync(refDir!).filter((f) => f.endsWith('.wav') && ref[f]);
+type Ref = Record<string, { whole: { text: string }; stream: { text: string; syllables: unknown[] } }>;
+const ref: Ref = refDir ? JSON.parse(readFileSync(join(refDir, 'ref.json'), 'utf8')) : {};
+const clips = refDir ? readdirSync(refDir).filter((f) => f.endsWith('.wav') && ref[f]) : [];
+
+describe.skipIf(!onnxDir || !refDir)('Paxa port vs infer.py', () => {
+  let model: PaxaModel;
+  beforeAll(async () => {
+    ort.env.wasm.numThreads = 1;
+    const load = (g: string) => ort.InferenceSession.create(new Uint8Array(buf(join(onnxDir!, g + suffix))), { executionProviders: ['wasm'] });
+    const names = ['front', 'pos', 'frames', 'cut', 'read'] as const;
+    const sessions = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)]))) as PaxaGraphs;
+    model = new PaxaModel(sessions, ort.Tensor, JSON.parse(readFileSync(join(onnxDir!, 'config.json'), 'utf8')) as PaxaConfig);
+  }, 120_000);
 
   it.each(clips)('%s: features', (clip) => {
     const { x, T } = melWhole(readWav16(join(refDir!, clip)));

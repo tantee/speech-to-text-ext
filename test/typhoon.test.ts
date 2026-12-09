@@ -6,22 +6,26 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ort from 'onnxruntime-web';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { TyphoonModel, type TyphoonMeta } from '../src/models/typhoon/typhoon';
 import { buf, readWav16 } from './helpers';
 
 const dir = process.env.TYPHOON_ONNX_DIR, refDir = process.env.TYPHOON_REF_DIR;
 const sfx = process.env.TYPHOON_SUFFIX ?? '.onnx';
 
-describe.skipIf(!dir || !refDir)('Typhoon port vs NeMo', async () => {
-  ort.env.wasm.numThreads = 1;
-  const ref = JSON.parse(readFileSync(join(refDir!, 'ref.json'), 'utf8')) as Record<string, { stream: string }>;
-  const sess = (g: string) => ort.InferenceSession.create(new Uint8Array(buf(join(dir!, g + sfx))), { executionProviders: ['wasm'] });
-  const meta = JSON.parse(readFileSync(join(dir!, 'meta.json'), 'utf8')) as TyphoonMeta;
-  const model = new TyphoonModel(await sess('encoder'), await sess('decoder_joint'), ort.Tensor, meta, {
-    frontendNpz: buf(join(dir!, 'frontend.npz')), tokenizer: buf(join(dir!, 'tokenizer.model')),
-  });
-  const clips = readdirSync(refDir!).filter((f) => f.endsWith('.wav') && ref[f]);
+const ref: Record<string, { stream: string }> = refDir ? JSON.parse(readFileSync(join(refDir, 'ref.json'), 'utf8')) : {};
+const clips = refDir ? readdirSync(refDir).filter((f) => f.endsWith('.wav') && ref[f]) : [];
+
+describe.skipIf(!dir || !refDir)('Typhoon port vs NeMo', () => {
+  let model: TyphoonModel, meta: TyphoonMeta;
+  beforeAll(async () => {
+    ort.env.wasm.numThreads = 1;
+    const sess = (g: string) => ort.InferenceSession.create(new Uint8Array(buf(join(dir!, g + sfx))), { executionProviders: ['wasm'] });
+    meta = JSON.parse(readFileSync(join(dir!, 'meta.json'), 'utf8')) as TyphoonMeta;
+    model = new TyphoonModel(await sess('encoder'), await sess('decoder_joint'), ort.Tensor, meta, {
+      frontendNpz: buf(join(dir!, 'frontend.npz')), tokenizer: buf(join(dir!, 'tokenizer.model')),
+    });
+  }, 300_000);
 
   it.each(clips)('%s: features of the whole clip', (clip) => {
     const x = readWav16(join(refDir!, clip)), s = model.stream();

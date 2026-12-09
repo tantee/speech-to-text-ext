@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASR Benchmark</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/bench/bench.css" />
+  </head>
+  <body>
+    <main class="wide">
+      <header>
+        <h1>Benchmark</h1>
+        <p class="sub">Runs each model over a test set in this browser and scores it the way
+          <a href="https://github.com/jjordanxstw/thai-codeswitch-asr" target="_blank" rel="noopener">thai-codeswitch-asr</a> does:
+          mixed error rate (Thai per character, English per word), character error rate, and English terms kept in Latin script.
+          <a href="./">Back to live transcription</a></p>
+      </header>
+
+      <section class="card">
+        <label class="field">
+          <span>Test set manifest (JSON Lines: id, audio, text; audio paths relative to the manifest)</span>
+          <input id="manifest" type="text" value="datasets/tvspeech300/manifest.jsonl" />
+        </label>
+        <div class="row gap">
+          <label class="field inline-left"><span>Clips</span><input id="limit" type="number" min="1" value="300" /></label>
+          <label class="field inline-left">
+            <span>Mode</span>
+            <select id="mode">
+              <option value="stream">As a live stream (100 ms pieces)</option>
+              <option value="whole">Whole clip</option>
+            </select>
+          </label>
+        </div>
+        <fieldset id="models" class="models"><legend>Models</legend></fieldset>
+        <div class="actions">
+          <button id="run" type="button">Run benchmark</button>
+          <button id="stop" type="button" class="secondary" disabled>Stop</button>
+        </div>
+        <p id="status" class="hint"></p>
+        <progress id="progress" max="1" value="0" hidden></progress>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>Results</h2>
+          <span class="row gap">
+            <button id="export" class="link" type="button" disabled>Download transcripts (JSONL)</button>
+            <button id="export-refs" class="link" type="button" disabled>Download references</button>
+          </span>
+        </div>
+        <div class="table-wrap"><table id="summary"></table></div>
+        <h3>By share of English words in the reference</h3>
+        <div class="table-wrap"><table id="density"></table></div>
+        <h3>Clips</h3>
+        <div class="table-wrap"><table id="clips"></table></div>
+      </section>
+    </main>
+    <script type="module" src="/src/bench/main.ts"></script>
+  </body>
+</html>

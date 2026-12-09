@@ -1,0 +1,19 @@
+main.wide { max-width: 1100px; }
+.row.gap { gap: 16px; justify-content: flex-start; flex-wrap: wrap; margin: 12px 0; }
+.field.inline-left { flex-direction: row; align-items: center; gap: 8px; }
+input[type="text"], input[type="number"] { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+input[type="text"] { width: 100%; }
+input[type="number"] { width: 6em; }
+.models { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0 0 12px; display: grid; gap: 6px; }
+.models label { display: flex; gap: 8px; align-items: center; }
+.models small { color: var(--muted); }
+button.secondary { background: transparent; color: var(--accent); }
+h3 { font-size: 0.95rem; margin: 20px 0 6px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.best { font-weight: 700; color: var(--accent); }
+#clips td { max-width: 360px; }
+#clips td.text { font-size: 0.85rem; }

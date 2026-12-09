@@ -5,3 +5,5 @@ dist
 public/ort
 .playwright-mcp
 public/models
+public/datasets
+.vitest

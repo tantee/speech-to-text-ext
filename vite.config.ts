@@ -12,5 +12,8 @@ export default defineConfig({
   preview: { headers: isolation },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   worker: { format: 'es' },
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    rollupOptions: { input: { main: 'index.html', bench: 'bench.html' } },
+  },
 });
