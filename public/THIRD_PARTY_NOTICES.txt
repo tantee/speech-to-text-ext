@@ -29,5 +29,8 @@ SOFTWARE.
 Paxa PoopeyASR-50M
 https://huggingface.co/paxalabs/paxa-poopeyasr-50m
 
-"Paxa PoopeyASR by Paxa Labs", Copyright 2026 Paxa Labs. Weights licensed under CC BY-SA 4.0, converted to ONNX
-and quantised to int8. See models/paxa-poopeyasr-50m/LICENSE, NOTICE and CHANGES.md.
+"Paxa PoopeyASR by Paxa Labs", Copyright 2026 Paxa Labs. The weights are licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/). Phut
+converted them to ONNX and quantised them to int8; the converted weights are shared under CC BY-SA 4.0. They are a
+separate work from Phut's Apache-2.0 code. See models/paxa-poopeyasr-50m/LICENSE, NOTICE and CHANGES.md. Phut is not
+affiliated with or endorsed by Paxa Labs.

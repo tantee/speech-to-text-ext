@@ -1,5 +1,5 @@
 // Puts the converted Paxa model into public/models/ for the build.
-// The archive is a release asset of this (private) repository; it is checked against the SHA-256 in models.lock.json.
+// The archive is a release asset of this repository; it is checked against the SHA-256 in models.lock.json.
 //   node scripts/fetch-model.mjs                       download with the GitHub CLI (uses GH_TOKEN in CI)
 //   node scripts/fetch-model.mjs --archive <file>      use an archive you already have
 import { execFileSync } from 'node:child_process';

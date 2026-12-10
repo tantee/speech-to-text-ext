@@ -21,7 +21,7 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
 
 ## Build and load the unpacked extension
 
-Needs Node 22, pnpm 10 and the GitHub CLI signed in to an account that can read this repository.
+Needs Node 22, pnpm 10 and the GitHub CLI (`gh`, signed in to any GitHub account) to download the model.
 
 ```bash
 pnpm install
@@ -77,8 +77,19 @@ for review, the same way as Yoda's extension (a service-account key, `scripts/cw
 hand for a dry run: it uploads but does not submit. Actions are pinned to commit SHAs. The secrets, the one-time setup
 and the first upload by hand are in [docs/release.md](docs/release.md).
 
-## Licences
+## Licence
 
-Code: [Apache-2.0](LICENSE) (see [NOTICE](NOTICE); `src/engine/paxa/` ports Paxa's Apache-2.0 `infer.py`). Model
-weights: CC BY-SA 4.0, "Paxa PoopeyASR by Paxa Labs". ONNX Runtime Web: MIT. Test audio: TVSpeech clips, CC BY 4.0
-([e2e/fixtures/README.md](e2e/fixtures/README.md)).
+Phut's code is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). `src/engine/paxa/` is a port of
+Paxa's `infer.py`, which Paxa Labs licenses under Apache-2.0.
+
+The speech model is a separate work under its own licence. The converted weights are **"Paxa PoopeyASR by Paxa Labs"**
+(<https://huggingface.co/paxalabs/paxa-poopeyasr-50m>), licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Phut converted them to ONNX and quantised them to int8
+(see the `CHANGES.md` in the model folder); the converted weights are shared under CC BY-SA 4.0 as well. Phut is not
+affiliated with or endorsed by Paxa Labs. The weights are not in this repository: they are the `model-v1` release asset,
+and the extension package carries them in `models/paxa-poopeyasr-50m/` next to Paxa's `LICENSE` and `NOTICE` and the
+`CHANGES.md`. Shipping the model beside the Apache-2.0 code is an aggregate of separate works: the Apache licence does
+not apply to the weights, and CC BY-SA 4.0 does not apply to the code.
+
+Other third-party parts: ONNX Runtime Web, MIT ([public/THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt)). Test
+audio: TVSpeech clips, CC BY 4.0 ([e2e/fixtures/README.md](e2e/fixtures/README.md)).
