@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Set up Phut</title><link rel="stylesheet" href="./pages.css"></head>
+<body><main>
+<h1>Welcome to Phut</h1>
+<p class="muted">Thai &amp; English voice typing · พิมพ์ด้วยเสียง ภาษาไทยและอังกฤษ</p>
+<h2>1. Allow the microphone</h2>
+<p>Chrome asks once. The speech model runs on this computer: your voice is never sent anywhere.<br>
+<span class="muted">โมเดลแปลงเสียงทำงานบนเครื่องนี้ เสียงของคุณไม่ถูกส่งออกไปไหน</span></p>
+<p><button id="mic" class="primary">Allow microphone</button> <span id="micState"></span></p>
+<h2>2. Dictate</h2>
+<ol>
+<li>Click into any text field.</li>
+<li>Press <kbd id="key">Alt+Shift+D</kbd>, or right-click the field → <b>Dictate here</b>.</li>
+<li>Speak. Each phrase is typed when you pause. Press the shortcut again to stop.</li>
+</ol>
+<p class="muted">Esc drops the phrase you are saying. Ctrl+Z (⌘Z) undoes the last phrase. Say “ขึ้นบรรทัดใหม่” / “new line”, “ลบวลีล่าสุด” / “scratch that”, or “หยุดพิมพ์” / “stop dictation”.</p>
+<p><a href="options.html">Settings</a> · <a href="about.html">About &amp; licences</a></p>
+</main><script type="module" src="./setup.ts"></script></body></html>

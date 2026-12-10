@@ -1,0 +1,27 @@
+# Phut privacy policy
+
+Last updated: 2026-12-10 (version 0.1.0)
+
+Phut is a Chrome extension that turns your speech into text in the text field you are using.
+
+**What Phut processes.** While you dictate, Phut listens to your microphone and recognises the speech with a model
+that runs inside the extension, on your computer. The recognised text is typed into the field you chose, or copied to
+your clipboard when it cannot be typed.
+
+**What leaves your computer.** Nothing. Phut sends no audio, text or other data to its developer or to anyone else. It
+makes no network requests and has no analytics or tracking. (Chrome itself checks for extension updates.)
+
+**What Phut stores.** Your settings, in Chrome's local extension storage on this computer. Audio is never stored; it is
+kept in memory only until a phrase is recognised.
+
+**Permissions.** `activeTab` and `scripting`: to type into the page you are on, only after you start dictation there.
+`offscreen`: to use the microphone and run the speech model in a hidden extension page. `storage`: settings.
+`contextMenus`: the "Dictate here" menu item. Microphone: asked once by Chrome.
+
+**Deleting your data.** Remove the extension, or clear its data from Chrome's extension settings.
+
+**Changes.** Optional features that would send data out (for example AI rewriting with a cloud service) are not part of
+Phut today. If they are added they will be off by default, and this policy will say what is sent and where before
+they ship.
+
+**Contact.** Open an issue in the project's GitHub repository.

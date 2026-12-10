@@ -1,0 +1,8 @@
+{
+  "paxa-poopeyasr-50m": {
+    "release": "model-v1",
+    "asset": "paxa-poopeyasr-50m-int8.tar.gz",
+    "sha256": "38ad490241fcc10094bd095836791b16a5f7a5e14a5088c8b1aac95bd53fde6b",
+    "files": ["LICENSE", "NOTICE", "CHANGES.md", "config.json", "front.int8.onnx", "pos.int8.onnx", "frames.int8.onnx", "cut.int8.onnx", "read.int8.onnx"]
+  }
+}
