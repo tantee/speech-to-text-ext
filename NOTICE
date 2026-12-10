@@ -1,0 +1,12 @@
+Phut
+Copyright 2026 the Phut authors
+
+Licensed under the Apache License, Version 2.0 (LICENSE).
+
+src/engine/paxa/ is a TypeScript port of infer.py from Paxa PoopeyASR by Paxa Labs
+(https://huggingface.co/paxalabs/paxa-poopeyasr-50m), Copyright 2026 Paxa Labs, Apache License 2.0.
+
+The extension package also contains, under their own licences:
+- Paxa PoopeyASR-50M model weights, converted to ONNX and quantised to int8: "Paxa PoopeyASR by Paxa Labs",
+  CC BY-SA 4.0 (models/paxa-poopeyasr-50m/LICENSE, NOTICE and CHANGES.md). Not part of this repository.
+- ONNX Runtime Web, Copyright (c) Microsoft Corporation, MIT licence (THIRD_PARTY_NOTICES.txt).

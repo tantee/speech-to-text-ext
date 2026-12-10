@@ -1,0 +1,38 @@
+/** Messages between the parts of the extension. Every message has a `to` so each listener can ignore the rest. */
+
+export type EngineState = 'idle' | 'loading' | 'listening' | 'error';
+
+/** service worker -> offscreen document */
+export type ToOffscreen =
+  | { to: 'offscreen'; type: 'start'; pauseMs: number; threads: number }
+  | { to: 'offscreen'; type: 'stop' }
+  | { to: 'offscreen'; type: 'cancel' }
+  | { to: 'offscreen'; type: 'copy'; text: string }
+  | { to: 'offscreen'; type: 'bench'; urls: string[]; threads: number; piece?: number; memory?: boolean };
+
+/** offscreen document -> service worker */
+export type FromOffscreen =
+  | { to: 'sw'; from: 'offscreen'; type: 'status'; state: EngineState; detail?: string; loaded?: number; total?: number }
+  | { to: 'sw'; from: 'offscreen'; type: 'preview'; text: string; level: number }
+  | { to: 'sw'; from: 'offscreen'; type: 'phrase'; text: string }
+  | { to: 'sw'; from: 'offscreen'; type: 'stopped' }
+  | { to: 'sw'; from: 'offscreen'; type: 'idle-timeout' }
+  | { to: 'sw'; from: 'offscreen'; type: 'mic-denied' };
+
+/** service worker -> content script */
+export type ToContent =
+  | { to: 'content'; type: 'begin'; session: number }
+  | { to: 'content'; type: 'status'; state: EngineState; detail?: string }
+  | { to: 'content'; type: 'preview'; text: string; level: number }
+  | { to: 'content'; type: 'phrase'; text: string }
+  | { to: 'content'; type: 'end' };
+
+/** content script, popup or options -> service worker */
+export type ToSw =
+  | { to: 'sw'; type: 'toggle' }
+  | { to: 'sw'; type: 'stop' }
+  | { to: 'sw'; type: 'cancel' }
+  | { to: 'sw'; type: 'copy'; text: string }
+  | { to: 'sw'; type: 'get-state' };
+
+export interface SwState { state: EngineState; tabId?: number; frameId?: number; detail?: string }
