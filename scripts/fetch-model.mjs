@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXCLUDE, removeJunk } from './junk.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const lock = JSON.parse(readFileSync(join(root, 'models.lock.json'), 'utf8'));
@@ -28,7 +29,10 @@ for (const [name, m] of Object.entries(lock)) {
   if (sum !== m.sha256) throw new Error(`${name}: SHA-256 ${sum} does not match models.lock.json (${m.sha256})`);
   mkdirSync(join(root, 'public/models'), { recursive: true });
   rmSync(out, { recursive: true, force: true });
-  execFileSync('tar', ['-xzf', archive, '-C', join(root, 'public/models')], { stdio: 'inherit' });
+  // The archive was made on a Mac and carries AppleDouble files (._*); leave them out, and delete any that slip past.
+  const excludes = EXCLUDE.flatMap((p) => ['--exclude', p]);
+  execFileSync('tar', ['-xzf', archive, ...excludes, '-C', join(root, 'public/models')], { stdio: 'inherit' });
+  for (const p of removeJunk(join(root, 'public/models'))) console.log(`${name}: removed macOS metadata ${p}`);
   for (const f of m.files) if (!existsSync(join(out, f))) throw new Error(`${name}: ${f} missing from the archive`);
   rmSync(tmp, { recursive: true, force: true });
   console.log(`${name}: verified and unpacked into public/models/${name}`);
