@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>About Phut</title><link rel="stylesheet" href="./pages.css"></head>
+<html lang="en"><head><meta charset="utf-8"><title>About Phut</title><link rel="stylesheet" href="./pages.css"><style>pre{white-space:pre-wrap;font-size:12px;background:var(--soft);padding:10px;border-radius:8px;max-height:360px;overflow:auto} summary{cursor:pointer;padding:4px 0}</style></head>
 <body><main>
 <h1>About Phut</h1>
 <p class="muted">Version <span id="version"></span> · Thai &amp; English voice typing that runs on your computer.</p>
@@ -11,11 +11,9 @@
 <p><b>Changes:</b> the weights were converted to ONNX and quantised to int8 for use in the browser; see the changes file below.
 The converted weights included in Phut are shared under the same licence, CC BY-SA 4.0, and come without warranty
 (Section 5 of the licence). Phut is not affiliated with or endorsed by Paxa Labs.</p>
-<ul>
-<li><a href="../models/paxa-poopeyasr-50m/CHANGES.md" target="_blank">CHANGES.md</a>: what was changed</li>
-<li><a href="../models/paxa-poopeyasr-50m/NOTICE" target="_blank">NOTICE</a>: Paxa Labs' notice</li>
-<li><a href="../models/paxa-poopeyasr-50m/LICENSE" target="_blank">LICENSE</a>: CC BY-SA 4.0 full text</li>
-</ul>
+<details data-file="CHANGES.md"><summary>CHANGES.md: what was changed</summary><pre></pre></details>
+<details data-file="NOTICE"><summary>NOTICE: Paxa Labs' notice</summary><pre></pre></details>
+<details data-file="LICENSE"><summary>LICENSE: CC BY-SA 4.0, full text</summary><pre></pre></details>
 
 <h2>Privacy</h2>
 <p>Audio is processed only on this computer and is never stored or sent anywhere. Phut makes no network requests and has
@@ -24,9 +22,10 @@ no analytics. Settings are kept in Chrome's local storage. Text goes only into t
 <h2>Licences</h2>
 <table>
 <tr><th>Component</th><th>Licence</th></tr>
-<tr><td>Phut (this extension's code, including the port of Paxa's Apache-2.0 <code>infer.py</code>)</td><td><a href="../LICENSE.txt" target="_blank">Apache-2.0</a></td></tr>
+<tr><td>Phut (this extension's code, including the port of Paxa's Apache-2.0 <code>infer.py</code>)</td><td><a href="#" data-show="../LICENSE.txt">Apache-2.0</a></td></tr>
 <tr><td>Paxa PoopeyASR-50M weights (converted)</td><td>CC BY-SA 4.0</td></tr>
-<tr><td>ONNX Runtime Web (Microsoft)</td><td>MIT, see <a href="../THIRD_PARTY_NOTICES.txt" target="_blank">third-party notices</a></td></tr>
+<tr><td>ONNX Runtime Web (Microsoft)</td><td>MIT, see <a href="#" data-show="../THIRD_PARTY_NOTICES.txt">third-party notices</a></td></tr>
 </table>
+<pre id="shown" hidden></pre>
 <footer><a href="options.html">Settings</a> · <a href="setup.html">Microphone setup</a></footer>
 </main><script type="module" src="./about.ts"></script></body></html>

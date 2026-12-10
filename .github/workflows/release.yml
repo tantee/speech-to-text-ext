@@ -1,0 +1,88 @@
+name: Release
+
+# Push a tag vX.Y.Z (matching package.json) to build, attach the zip to a GitHub release and, after approval in the
+# chrome-web-store environment, upload it to the Chrome Web Store and submit it for review as a staged publish.
+# Publishing after approval stays manual in the Developer Dashboard.
+#
+# Set up once by the owner (never in this file):
+#   environment "chrome-web-store" with required reviewers, and these environment secrets:
+#     CWS_PUBLISHER_ID, CWS_EXTENSION_ID              (Developer Dashboard)
+#     GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_SERVICE_ACCOUNT  (service account added to the publisher)
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      zip: ${{ steps.pkg.outputs.zip }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches package.json
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: pnpm fetch-model
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: pnpm test
+      - run: pnpm build && pnpm package
+      - id: pkg
+        run: echo "zip=$(ls phut-*.zip)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: phut-*.zip
+      - name: GitHub release
+        run: |
+          gh release create "$GITHUB_REF_NAME" phut-*.zip --title "Phut $GITHUB_REF_NAME" --notes "Speech recognition: Paxa PoopeyASR by Paxa Labs (https://huggingface.co/paxalabs/paxa-poopeyasr-50m), CC BY-SA 4.0, converted to ONNX and quantised to int8 (see models/paxa-poopeyasr-50m/CHANGES.md in the package). Not endorsed by Paxa Labs."
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  web-store:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: chrome-web-store
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - uses: google-github-actions/auth@v2
+        id: auth
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+      - name: Upload and submit for review (staged)
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
+          ZIP: ${{ needs.build.outputs.zip }}
+        run: |
+          set -euo pipefail
+          api=https://chromewebstore.googleapis.com
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" \
+            --data-binary "@$ZIP" "$api/upload/v2/$ITEM:upload" | tee upload.json
+          state=$(jq -r '.uploadState' upload.json)
+          for i in $(seq 1 30); do
+            case "$state" in IN_PROGRESS|UPLOAD_IN_PROGRESS) ;; *) break ;; esac
+            sleep 10
+            state=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api/v2/$ITEM:fetchStatus" | tee status.json | jq -r '.lastAsyncUploadState')
+          done
+          [ "$state" = "SUCCEEDED" ] || { echo "upload state: $state"; cat status.json 2>/dev/null; exit 1; }
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d '{"publishType":"STAGED_PUBLISH"}' "$api/v2/$ITEM:publish"

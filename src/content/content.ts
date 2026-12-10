@@ -18,6 +18,7 @@ if (!window.__phut) {
   let active = false;
   let settings: Settings = DEFAULTS;
   let last: { field: Field; text: string } | undefined;
+  let failed = false;
   const bubble = new Bubble(document);
 
   const onKey = (e: KeyboardEvent) => {
@@ -64,7 +65,7 @@ if (!window.__phut) {
       case 'begin': {
         const el = deepActive();
         field = isPassword(el) ? null : editableOf(el);
-        active = true; last = undefined;
+        active = true; last = undefined; failed = false;
         void chrome.storage.local.get('settings').then((g) => { settings = { ...DEFAULTS, ...(g.settings ?? {}) }; });
         window.addEventListener('keydown', onKey, true);
         bubble.show(field);
@@ -74,7 +75,7 @@ if (!window.__phut) {
       case 'status':
         if (m.state === 'listening') bubble.set({ state: 'listening', status: field ? '' : 'Listening; text will be copied.' });
         else if (m.state === 'loading') bubble.set({ state: 'loading', status: m.detail ?? 'Loading…' });
-        else if (m.state === 'error') bubble.set({ state: 'idle', status: m.detail ?? 'Something went wrong.' });
+        else if (m.state === 'error') { failed = true; bubble.set({ state: 'idle', status: m.detail ?? 'Something went wrong.' }); }
         break;
       case 'preview': bubble.set({ text: m.text, level: m.level }); break;
       case 'phrase': phrase(m.text); break;
@@ -82,7 +83,7 @@ if (!window.__phut) {
         active = false;
         window.removeEventListener('keydown', onKey, true);
         bubble.set({ state: 'idle', level: 0, text: '' });
-        bubble.hide(1500);
+        bubble.hide(failed ? 6000 : 1500);
         break;
     }
     reply(true);

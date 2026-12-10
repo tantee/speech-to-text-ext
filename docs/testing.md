@@ -1,0 +1,25 @@
+# Manual test list
+
+Automated tests cover the engine, pause detection, text rules, field insertion (happy-dom) and dictation into a
+textarea, an input and a contenteditable with a fake microphone. These need a person, a real microphone and real
+sites. Load the unpacked build (README), allow the microphone on the setup tab, then:
+
+- [ ] **Google Docs**: new document, click into the body, Alt+Shift+D, say a Thai sentence, pause. Text appears in the
+      document (not only "Copied"). Ctrl+Z removes it. Also try a table cell.
+- [ ] **Gmail**: compose, body field: Thai, then English, then mixed; "ขึ้นบรรทัดใหม่" makes a new line.
+- [ ] Gmail subject line (an `<input>`), and the To field (text goes in or is copied, never lost).
+- [ ] A chat app on the web (for example LINE, Slack, Messenger, WhatsApp Web): text appears and the Send button
+      enables (the app saw the input).
+- [ ] A rich editor: Notion, or any ProseMirror/Lexical site.
+- [ ] A React form (for example a search box on a large site): the site reacts to the text.
+- [ ] Right-click a field → **Dictate here** works; right-click on a page without a field does not show it.
+- [ ] Toolbar button → **Start dictation**: the popup closes and dictation goes to the field that had focus.
+- [ ] **Esc** while speaking drops the phrase; the bubble says so.
+- [ ] "scratch that" / "ลบวลีล่าสุด" removes the last phrase; after you type something yourself, it refuses.
+- [ ] Click into another field while dictating: the next phrase is copied, not typed into the new field.
+- [ ] chrome://extensions and chromewebstore.google.com: the badge shows "!" and the popup says it cannot type there.
+- [ ] Mic blocked (site settings of the extension): starting opens the setup page with a clear message.
+- [ ] Leave it idle 5 minutes after stopping: Chrome's Task Manager no longer lists the Phut offscreen page.
+- [ ] Settings: pause length and voice commands on/off take effect on the next phrase.
+- [ ] About page: Paxa credit, CHANGES.md, NOTICE and LICENSE open.
+- [ ] Windows and macOS, light and dark mode: the bubble is readable.

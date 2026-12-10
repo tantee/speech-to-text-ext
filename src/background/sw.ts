@@ -80,15 +80,23 @@ async function start(tabId: number, frameId?: number) {
   await toOffscreen({ to: 'offscreen', type: 'start', pauseMs: s.pauseMs, threads: s.threads || autoThreads(), idleMinutes: s.idleMinutes });
 }
 
+let finished: (() => void) | undefined;
+
+/** Stop listening; resolves once the last phrase is typed and the session is over. */
 async function stop() {
   await restoreSession();
   if (!session) return;
-  await toOffscreen({ to: 'offscreen', type: 'stop' }).catch(() => {});
+  const done = new Promise<void>((resolve) => { finished = resolve; });
+  // if the engine is gone (closed or crashed) nobody answers: end the session anyway
+  const timeout = setTimeout(() => void finish(), 5000);
+  await toOffscreen({ to: 'offscreen', type: 'stop' }).catch(() => finish());
+  await done; clearTimeout(timeout);
 }
 
 async function finish() {
-  await toContent({ to: 'content', type: 'end' });
+  if (session) await toContent({ to: 'content', type: 'end' });
   session = undefined; await saveSession(); setBadge('idle');
+  const f = finished; finished = undefined; f?.();
 }
 
 async function toggle(tab?: chrome.tabs.Tab) {
