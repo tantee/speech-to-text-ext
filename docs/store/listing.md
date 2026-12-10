@@ -46,3 +46,5 @@ unrelated to the single purpose; not used for creditworthiness or lending.
 
 **Images:** icon 128×128 from `assets/icon.svg` (`node scripts/icons.mjs`); screenshots 1280×800: dictating in Gmail,
 the bubble with a Thai and English phrase, settings, setup page. Promo tile 440×280.
+All of these (store icon, five screenshots in English and Thai, promo tile and marquee) are rendered from the real UI
+with mock data by `pnpm build && node scripts/store-assets.mjs [outDir]` (default `store-assets/`).
