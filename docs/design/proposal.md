@@ -1,7 +1,9 @@
 # Proposal: a Chrome extension for on-device Thai and English dictation
 
-Status: **draft for the owner's approval**. Nothing here has been built yet. Stage 2 (building) starts only after the
-decisions in [section 11](#11-decisions-for-the-owner) are made.
+Status: **approved by the owner on 2026-12-10.** All 14 decisions in [section 11](#11-decisions-for-the-owner) are
+taken as recommended, except decision 4 (CI gets the converted model from a release asset of this private repository,
+not from Hugging Face) and decision 13 (the owner sends the note to Paxa Labs; a draft is in
+[`docs/paxa-note.md`](../paxa-note.md)). Building has started with milestone M0.
 
 ## สรุปภาษาไทย
 
@@ -21,7 +23,7 @@ decisions in [section 11](#11-decisions-for-the-owner) are made.
   Google Docs ทำได้แบบพยายามที่สุด ถ้าใส่ไม่ได้จะคัดลอกไว้ให้กด Ctrl+V
 - **ฟีเจอร์เสริมที่คุ้มสุด:** คำสั่งเสียง (ขึ้นบรรทัดใหม่, ลบวลีล่าสุด), แปลงตัวเลขเป็นตัวเลขอารบิก, คำศัพท์ส่วนตัว — ทั้งหมดทำงานบนเครื่อง
 - **Repo และการปล่อย:** repo บน GitHub ของเจ้าของ (ตอนนี้เป็น private) GitHub Actions ทดสอบและอัปโหลดขึ้น Web Store ด้วย
-  secrets ที่เจ้าของใส่เอง มีรายการให้ตัดสินใจ 14 ข้อในหัวข้อที่ 11 พร้อมข้อแนะนำ
+  secrets ที่เจ้าของใส่เอง มีรายการให้ตัดสินใจ 14 ข้อในหัวข้อที่ 11 — **เจ้าของอนุมัติแล้ว** ตามข้อแนะนำ ยกเว้นข้อ 4 (CI ดึงโมเดลจาก release asset ใน repo นี้ ไม่ใช้ Hugging Face) และข้อ 13 (เจ้าของส่งโน้ตถึง Paxa Labs เอง)
 
 ---
 
@@ -169,7 +171,7 @@ document** (`chrome.offscreen`, reason `USER_MEDIA`), and inside it in a **dedic
 The Chrome Web Store accepts packages up to 2 GB ("The maximum supported file size for an extension package is 2GB",
 <https://developer.chrome.com/docs/webstore/publish>), so bundling fits easily.
 
-Two ways to deliver the weights (decision 2):
+Two ways to deliver the weights (decision 3):
 
 - **A. Bundled in the package (recommended).** Works offline from the first second, needs no hosting, no storage
   permission and no checksum logic, and the reviewer can test it at once. The cost: every extension update downloads
@@ -179,7 +181,7 @@ Two ways to deliver the weights (decision 2):
   SHA-256, needs `unlimitedStorage` and a host permission for `huggingface.co`. Small updates, but a first-run wait,
   a network dependency and more code. Could be added later if updates become frequent.
 
-Either way the converted ONNX files are kept out of git (as in the POC) and CI gets them from one place (decision 3).
+Either way the converted ONNX files are kept out of git (as in the POC) and CI gets them from one place (decision 4).
 
 ### 2.4 Load time and memory
 
@@ -422,10 +424,11 @@ The first five are cheap, private and make dictation usable every day; they belo
   size, and an end-to-end test that loads the unpacked extension in Chrome for Testing with
   `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=<clip>.wav` and checks the text that lands in a
   textarea on a test page.
-- The model files are fetched in CI from one place (decision 3). Recommended: a **public Hugging Face model repository
-  under the owner's account** that holds the converted ONNX files with Paxa's `LICENSE` and `NOTICE` and a
-  `CHANGES.md` stating the conversion, tagged CC BY-SA 4.0 and credited to Paxa Labs. The fetch script pins a revision
-  and SHA-256 sums. The alternative, converting in CI with an HF token and PyTorch, is slower and needs a secret.
+- The model files are fetched in CI from one place (decision 4, approved): a **release asset of this private
+  repository** (a prerelease named `model-<version>`) that holds the converted int8 ONNX files with Paxa's `LICENSE`
+  and `NOTICE` and a `CHANGES.md` stating the conversion. The workflow downloads it with its own `GITHUB_TOKEN` and
+  checks a SHA-256 pinned in the repository. The weights are not published anywhere else; they reach users only inside
+  the extension package, with the credit, licence and notice files.
 
 ### 9.3 Versioning
 
@@ -542,8 +545,10 @@ Each has a recommendation; reply with the numbers you want changed.
    stays out because of its revenue-cap licence.
 3. **Weights delivery.** Recommend **A: bundle the int8 ONNX files in the package** (~60–80 MB zip, offline, simplest).
    Revisit download-on-first-run if updates become frequent.
-4. **Where CI gets the converted ONNX files.** Recommend **a public Hugging Face repository under your account**,
-   CC BY-SA 4.0, with Paxa's LICENSE and NOTICE and a CHANGES.md; pinned revision and SHA-256 in the fetch script.
+4. **Where CI gets the converted ONNX files.** ~~Recommend a public Hugging Face repository under your account.~~
+   **Approved: option A, a release asset (`model-<version>`) of this private repository**, downloaded with the
+   workflow's token and checked against a pinned SHA-256. No Hugging Face repository; the weights ship only inside the
+   extension package, with the Paxa credit, LICENSE, NOTICE and CHANGES.md, which also show on the About page.
 5. **Commit mode.** Recommend **commit at pauses** with the preview bubble (one undo step per phrase). Live typing as
    an option later.
 6. **Default hotkey.** Recommend **Alt+Shift+D** (⌥⇧D) to toggle, `Esc` to cancel the pending phrase.
@@ -557,8 +562,8 @@ Each has a recommendation; reply with the numbers you want changed.
     preferring Chrome's built-in on-device AI. No telemetry at all.
 12. **Release automation.** Recommend **service account with Workload Identity Federation**, the workflow uploads and
     submits for review behind an approval gate, and **publishing stays manual** until two releases go smoothly.
-13. **Tell Paxa Labs.** The licence does not require it, but Paxa gates its repository. Recommend **sending them a
-    short note** with a link to the extension and the hosted ONNX conversion.
+13. **Tell Paxa Labs.** The licence does not require it, but Paxa gates its repository. **Approved: the owner sends
+    a short note**; the draft is in [`docs/paxa-note.md`](../paxa-note.md). Nobody else contacts Paxa Labs.
 14. **Settings storage.** Recommend **`chrome.storage.local`** by default, with an option to sync the vocabulary
     through the Chrome account.
 
