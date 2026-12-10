@@ -72,13 +72,10 @@ The converted model is not in git. It is the `model-v1` prerelease asset of this
 ## Releasing
 
 Push a tag `vX.Y.Z` that matches `package.json`. `.github/workflows/release.yml` builds and tests with a read-only
-token, attaches the zip to a GitHub release from a separate job, and uploads it to the Chrome Web Store as a staged
-publish after approval in the `chrome-web-store` environment. Run the workflow by hand for a dry run: it uploads but
-does not submit. Actions are pinned to commit SHAs.
-
-Before the first tag the owner must, in Settings > Environments > `chrome-web-store`: add required reviewers (without
-them the upload runs unattended on any `v*` tag), limit deployments to `v*` tags, and add the four secrets listed at
-the top of the workflow.
+token, attaches the zip to a GitHub release from a separate job, and uploads it to the Chrome Web Store and submits it
+for review, the same way as Yoda's extension (a service-account key, `scripts/cws-publish.mjs`). Run the workflow by
+hand for a dry run: it uploads but does not submit. Actions are pinned to commit SHAs. The secrets, the one-time setup
+and the first upload by hand are in [docs/release.md](docs/release.md).
 
 ## Licences
 

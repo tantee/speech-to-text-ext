@@ -447,7 +447,9 @@ The first five are cheap, private and make dictation usable every day; they belo
    *environment* named `chrome-web-store` that needs the owner's approval, so nothing is sent to the Store by accident.
 4. Publishing after approval is left manual at first (decision 12), then can move to automatic.
 
-Authentication (the owner sets these up and adds the secrets; the workflow only reads them by name):
+Authentication (the owner sets these up and adds the secrets; the workflow only reads them by name). *Superseded:*
+the owner chose the same setup as Yoda's extension, a service-account JSON key; the current steps are in
+[`docs/release.md`](../release.md).
 
 - Recommended: a Google Cloud **service account** added to the Web Store publisher in the Developer Dashboard (API v2
   supports service accounts, one per publisher: <https://developer.chrome.com/docs/webstore/service-accounts>), with
@@ -562,6 +564,9 @@ Each has a recommendation; reply with the numbers you want changed.
     preferring Chrome's built-in on-device AI. No telemetry at all.
 12. **Release automation.** Recommend **service account with Workload Identity Federation**, the workflow uploads and
     submits for review behind an approval gate, and **publishing stays manual** until two releases go smoothly.
+    **Changed by the owner (M1 review): the same setup as Yoda**, a service-account JSON key in `CWS_SERVICE_ACCOUNT_KEY`
+    in the `release` environment, `DEFAULT_PUBLISH` unless the variable `CWS_PUBLISH_TYPE` is `STAGED_PUBLISH`; see
+    [`docs/release.md`](../release.md).
 13. **Tell Paxa Labs.** The licence does not require it, but Paxa gates its repository. **Approved: the owner sends
     a short note**; the draft is in [`docs/paxa-note.md`](../paxa-note.md). Nobody else contacts Paxa Labs.
 14. **Settings storage.** Recommend **`chrome.storage.local`** by default, with an option to sync the vocabulary

@@ -1,28 +1,31 @@
 name: Release
 
-# Push a tag vX.Y.Z (matching package.json) to build, attach the zip to a GitHub release and, after approval in the
-# chrome-web-store environment, upload it to the Chrome Web Store and submit it for review as a staged publish.
-# Publishing after approval stays manual in the Developer Dashboard.
+# Push a tag vX.Y.Z (matching package.json) to build and test with a read-only token, attach the zip to a GitHub
+# release (a separate job, the only one with write access), and upload it to the Chrome Web Store and submit it for
+# review, the same way as tantee/yoda: a service-account key, Chrome Web Store API v2 (scripts/cws-publish.mjs).
+# Like Yoda the default is DEFAULT_PUBLISH: live once review passes. Set the repository variable
+# CWS_PUBLISH_TYPE=STAGED_PUBLISH to keep the manual gate instead (publish by hand in the Developer Dashboard after
+# review). Without the CWS_* secrets the store step is skipped, and the run still succeeds.
 #
-# Run it by hand (Actions > Release > Run workflow) for a dry run: it builds, uploads the zip to the Web Store as a
-# draft and stops before the publish call; it never creates a GitHub release. Untick "dry_run" only to re-run a
-# failed publish, and only from a v* tag (the job refuses other refs).
+# Run it by hand (Actions > Release > Run workflow) for a dry run: it builds, tests and uploads the zip to the Web
+# Store as a draft (UPLOAD_ONLY), and never creates a GitHub release. Choosing a publish type re-submits a tagged
+# version, and only from a v* tag (the job refuses other refs).
 #
-# Set up once by the owner (never in this file), before the first tag:
-#   environment "chrome-web-store" with required reviewers (Settings > Environments). Without reviewers the upload
-#   job runs unattended on any v* tag; confirm they are set. Restrict the environment to tags v*. Its secrets:
-#     CWS_PUBLISHER_ID, CWS_EXTENSION_ID              (Developer Dashboard)
-#     GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_SERVICE_ACCOUNT  (service account added to the publisher)
+# Set up once by the owner, before the first tag (docs/release.md; never in this file): the "release" environment
+# with required reviewers and deployments limited to v* tags, holding the secrets
+#   CWS_EXTENSION_ID, CWS_PUBLISHER_ID, CWS_SERVICE_ACCOUNT_KEY
+# Without required reviewers the store job runs unattended on any v* tag: confirm they are set.
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: Upload to the Web Store but do not submit it for review
-        type: boolean
-        default: true
+      publish:
+        description: UPLOAD_ONLY is a dry run; the others submit for review and need a v* tag as the ref
+        type: choice
+        options: [UPLOAD_ONLY, STAGED_PUBLISH, DEFAULT_PUBLISH]
+        default: UPLOAD_ONLY
 
 permissions:
   contents: read
@@ -35,6 +38,8 @@ jobs:
       zip: ${{ steps.pkg.outputs.zip }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -76,40 +81,28 @@ jobs:
   web-store:
     needs: build
     runs-on: ubuntu-latest
-    environment: chrome-web-store
+    timeout-minutes: 15
+    environment: release
     permissions:
       contents: read
-      id-token: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: package
-      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
-        id: auth
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
-      - name: Upload and submit for review (staged)
+      - name: Chrome Web Store
         env:
-          TOKEN: ${{ steps.auth.outputs.access_token }}
-          ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
           ZIP: ${{ needs.build.outputs.zip }}
-          DRY_RUN: ${{ github.event_name != 'push' && inputs.dry_run }}
+          MODE: ${{ github.event_name == 'push' && (vars.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH') || inputs.publish }}
         run: |
-          set -euo pipefail
-          if [ "$DRY_RUN" != "true" ] && [[ "$GITHUB_REF" != refs/tags/v* ]]; then echo "publish only from a v* tag"; exit 1; fi
-          api=https://chromewebstore.googleapis.com
-          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" \
-            --data-binary "@$ZIP" "$api/upload/v2/$ITEM:upload" | tee upload.json
-          state=$(jq -r '.uploadState' upload.json)
-          for i in $(seq 1 30); do
-            case "$state" in IN_PROGRESS|UPLOAD_IN_PROGRESS) ;; *) break ;; esac
-            sleep 10
-            state=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api/v2/$ITEM:fetchStatus" | tee status.json | jq -r '.lastAsyncUploadState')
-          done
-          [ "$state" = "SUCCEEDED" ] || { echo "upload state: $state"; cat status.json 2>/dev/null; exit 1; }
-          if [ "$DRY_RUN" = "true" ]; then echo "dry run: uploaded, not submitted"; exit 0; fi
-          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-            -d '{"publishType":"STAGED_PUBLISH"}' "$api/v2/$ITEM:publish"
+          set -eu
+          case "$MODE" in UPLOAD_ONLY) ;; *)
+            case "$GITHUB_REF" in refs/tags/v*) ;; *) echo "::error::$MODE only from a v* tag"; exit 1 ;; esac ;;
+          esac
+          node scripts/cws-publish.mjs "$ZIP" "$MODE"
