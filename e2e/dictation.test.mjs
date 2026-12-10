@@ -52,7 +52,9 @@ test('puts spaces between Thai and English words', async () => {
   const other = await launch({ micWav: join(fixtures, 'mixed.wav') });
   try {
     const { text } = await dictateInto('#ta', /substance/, other);
-    assert.match(text, /Sustainability in substance จะ/); // capital: start of the field
+    // capital at the start of the field, one space before Thai; the spelling of the first word varies with where the
+    // looping fake microphone starts in the clip (CI once heard "Susstainability")
+    assert.match(text, /^Sus+tainability in substance จะ/);
   } finally { await other.close(); }
 });
 
