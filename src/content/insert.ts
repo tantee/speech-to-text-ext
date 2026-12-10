@@ -1,4 +1,5 @@
 /** Typing into the page's fields so the page's own undo (Ctrl+Z) and input events keep working. */
+import { SENSITIVE_AUTOCOMPLETE } from '../shared/messages';
 
 export type Field = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 
@@ -10,8 +11,11 @@ export function deepActive(doc: Document = document): Element | null {
   return a;
 }
 
-export function isPassword(el: Element | null): boolean {
-  return el instanceof HTMLInputElement && el.type === 'password';
+/** Password, one-time-code and card fields: Phut never types or copies into them. */
+export function isSensitive(el: Element | null): boolean {
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
+  if (el instanceof HTMLInputElement && el.type === 'password') return true;
+  return SENSITIVE_AUTOCOMPLETE.test((el.getAttribute('autocomplete') ?? '').toLowerCase());
 }
 
 /** The editable field for an element: a text input, a textarea, or the root of a contenteditable region. */
@@ -70,14 +74,22 @@ export function inDocsEventFrame(doc: Document = document): boolean {
   try { return !!doc.defaultView?.frameElement?.classList.contains('docs-texteventtarget-iframe'); } catch { return false; }
 }
 
-/** Insert text at the caret. Returns false when the field did not take it. */
-export function insertText(el: Field, text: string): boolean {
+/** Lets an editor that applies input asynchronously (after `beforeinput`) finish before the result is checked. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
+
+/**
+ * Insert text at the caret. Returns false when the field did not take it.
+ * A paste is tried only when the editor refused the insert command outright, never after it accepted it, so an
+ * editor that applies text late cannot get it twice.
+ */
+export async function insertText(el: Field, text: string): Promise<boolean> {
   const doc = el.ownerDocument;
   el.focus();
   if (isTextControl(el)) {
     if (el instanceof HTMLInputElement && text.includes('\n')) text = text.replace(/\n+/g, ' ');
     const before = el.value;
     if (exec(doc, 'insertText', text) && el.value !== before) return true;
+    if (el.value !== before) return true;
     // the page cancelled execCommand or it is unsupported: set the value as a framework would see typing
     const start = caretOf(el) ?? before.length, end = (() => { try { return el.selectionEnd ?? start; } catch { return start; } })();
     setNativeValue(el, before.slice(0, start) + text + before.slice(end));
@@ -89,12 +101,19 @@ export function insertText(el: Field, text: string): boolean {
   if (inDocsEventFrame(doc)) return exec(doc, 'insertText', text);
   const len = (el.textContent ?? '').length, html = el.innerHTML;
   const changed = () => (el.textContent ?? '').length !== len || el.innerHTML !== html;
-  if (text === '\n') return exec(doc, 'insertLineBreak') && changed();
-  if (text === '\n\n') return exec(doc, 'insertParagraph') && changed();
-  if (exec(doc, 'insertText', text) && changed()) return true;
-  // editors that ignore execCommand usually accept a paste
+  let accepted: boolean;
+  if (text === '\n') accepted = exec(doc, 'insertLineBreak');
+  else if (text === '\n\n') accepted = exec(doc, 'insertParagraph');
+  else accepted = exec(doc, 'insertText', text);
+  if (changed()) return true;
+  await settle();
+  if (changed()) return true;
+  if (accepted || text.trim() === '') return false; // accepted but nothing appeared: report, do not paste a second copy
+  // the editor refused the command: many editors still accept a paste
   const dt = new DataTransfer(); dt.setData('text/plain', text);
   el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  if (changed()) return true;
+  await settle();
   return changed();
 }
 

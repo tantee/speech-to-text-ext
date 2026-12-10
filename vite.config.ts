@@ -35,6 +35,7 @@ export default defineConfig({
   publicDir: resolve(import.meta.dirname, 'public'),
   base: '/',
   plugins: [manifest(), dropOrtWasmCopy()],
+  define: { __PHUT_E2E__: JSON.stringify(e2e) },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   worker: { format: 'es' },
   build: {

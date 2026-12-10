@@ -55,3 +55,66 @@ test('puts spaces between Thai and English words', async () => {
     assert.match(text, /Sustainability in substance จะ/); // capital: start of the field
   } finally { await other.close(); }
 });
+
+test('an editor that applies text late gets each phrase once', async () => {
+  const { text } = await dictateInto('#late');
+  assert.match(text, /เรื่องยาก/);
+  assert.equal(text.split('เรื่องยาก').length - 1, 1, `typed more than once: ${text}`);
+});
+
+test('never listens in a password field', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'page.html');
+  await page.click('#pw');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  await page.waitForTimeout(12_000); // longer than one loop of the test speech
+  assert.equal(await page.$eval('#pw', (el) => el.value), '');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await page.close();
+});
+
+test('stopping during start-up leaves the microphone off', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'page.html');
+  await page.click('#ta');
+  await app.sw.evaluate(() => globalThis.phut.slowLoad(1500)); // a slow first load, so the stop lands inside it
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  // stop as soon as the session shows "loading", while the offscreen document is still loading the model
+  const stoppedWhile = await app.sw.evaluate(async (id) => {
+    void globalThis.phut.start(id);
+    for (let i = 0; i < 500 && (await chrome.action.getBadgeText({})) !== '…'; i++) await new Promise((r) => setTimeout(r, 5));
+    const badge = await chrome.action.getBadgeText({});
+    await globalThis.phut.stop();
+    return badge;
+  }, tabId);
+  await app.sw.evaluate(() => globalThis.phut.slowLoad(0));
+  assert.equal(stoppedWhile, '…');
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(1000);
+    assert.equal(await app.sw.evaluate(() => globalThis.phut.micOpen()), false, `microphone open ${i + 1} s after stopping`);
+  }
+  assert.equal(await page.$eval('#ta', (el) => el.value), '');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await page.close();
+});
+
+test('stopping mid-phrase types the rest of the phrase instead of copying it', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'page.html');
+  await page.click('#ta');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const read = () => page.$eval('#ta', (el) => el.value);
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline && !(await read())) await page.waitForTimeout(50);
+  const first = await read();
+  assert.match(first, /เรื่องยาก/);
+  await page.waitForTimeout(3000); // into the next loop of the speech
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await page.waitForTimeout(500);
+  const after = await read();
+  assert.ok(after.length > first.length + 2, `the phrase in progress was not typed: ${JSON.stringify(after)}`);
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await page.close();
+});

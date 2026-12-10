@@ -4,10 +4,13 @@ export type EngineState = 'idle' | 'loading' | 'listening' | 'error';
 
 /** service worker -> offscreen document */
 export type ToOffscreen =
-  | { to: 'offscreen'; type: 'start'; pauseMs: number; threads: number }
+  | { to: 'offscreen'; type: 'start'; pauseMs: number; threads: number; idleMinutes: number; /** test builds only */ loadDelayMs?: number }
   | { to: 'offscreen'; type: 'stop' }
   | { to: 'offscreen'; type: 'cancel' }
+  /** adds the text to this session's undelivered text and copies all of it; replies { phrases } */
   | { to: 'offscreen'; type: 'copy'; text: string }
+  /** test builds only: replies { micOpen } */
+  | { to: 'offscreen'; type: 'probe' }
   | { to: 'offscreen'; type: 'bench'; urls: string[]; threads: number; piece?: number; memory?: boolean };
 
 /** offscreen document -> service worker */
@@ -27,6 +30,9 @@ export type ToContent =
   | { to: 'content'; type: 'phrase'; text: string }
   | { to: 'content'; type: 'end' };
 
+/** what the content script answers to every message: `handled` false means it could not take it */
+export interface ContentReply { handled: boolean }
+
 /** content script, popup or options -> service worker */
 export type ToSw =
   | { to: 'sw'; type: 'toggle' }
@@ -36,3 +42,6 @@ export type ToSw =
   | { to: 'sw'; type: 'get-state' };
 
 export interface SwState { state: EngineState; tabId?: number; frameId?: number; detail?: string }
+
+/** Field autocomplete tokens whose contents Phut never types or copies. */
+export const SENSITIVE_AUTOCOMPLETE = /\b(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp(-month|-year)?)\b/;

@@ -1,6 +1,7 @@
 /**
  * Offscreen document: owns the microphone and the engine worker, and copies text to the clipboard.
- * Talks only to the service worker.
+ * Accepts messages only from the extension's service worker. Commands run one at a time, in order; a stop also
+ * bumps `generation` at once, so a start still loading the model gives up before it opens the microphone.
  */
 import type { FromOffscreen, ToOffscreen } from '../shared/messages';
 import type { WorkerIn, WorkerOut } from './engine-worker';
@@ -13,6 +14,9 @@ let ready: Promise<WorkerOut & { type: 'ready' }> | undefined;
 let stopMic: (() => Promise<void>) | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let idleMinutes = 5;
+let generation = 0;
+/** text of this session that could not be typed, copied as a whole each time a phrase is added */
+let undelivered: string[] = [];
 const waiters: ((m: WorkerOut) => void)[] = [];
 
 function toWorker(m: WorkerIn) { worker!.postMessage(m); }
@@ -26,12 +30,16 @@ function ensureWorker(threads: number) {
     if (m.type === 'progress') void send({ type: 'status', state: 'loading', loaded: m.loaded, total: m.total });
     else if (m.type === 'preview') void send({ type: 'preview', text: m.text, level: m.level });
     else if (m.type === 'phrase') void send({ type: 'phrase', text: m.text });
-    else if (m.type === 'error') void send({ type: 'status', state: 'error', detail: m.message });
+    else if (m.type === 'error' && stopMic) {
+      // the engine failed while listening: report once and stop (load errors are reported by start())
+      void send({ type: 'status', state: 'error', detail: m.message });
+      enqueue(stop);
+    }
   };
   ready = new Promise((resolve, reject) => {
     const wait = (m: WorkerOut) => {
       if (m.type === 'ready') resolve(m);
-      else if (m.type === 'error') { ready = undefined; reject(new Error(m.message)); }
+      else if (m.type === 'error') { ready = undefined; worker?.terminate(); worker = undefined; reject(new Error(m.message)); }
       else waiters.push(wait);
     };
     waiters.push(wait);
@@ -40,27 +48,27 @@ function ensureWorker(threads: number) {
   return ready;
 }
 
-function next<T extends WorkerOut['type']>(type: T): Promise<WorkerOut & { type: T }> {
+function next<T extends WorkerOut['type']>(type: T, timeoutMs: number): Promise<(WorkerOut & { type: T }) | undefined> {
   return new Promise((resolve) => {
-    const wait = (m: WorkerOut) => { if (m.type === type) resolve(m as WorkerOut & { type: T }); else waiters.push(wait); };
+    const timer = setTimeout(() => resolve(undefined), timeoutMs);
+    const wait = (m: WorkerOut) => { if (m.type === type) { clearTimeout(timer); resolve(m as WorkerOut & { type: T }); } else waiters.push(wait); };
     waiters.push(wait);
   });
 }
 
-async function startMic(onChunk: (x: Float32Array) => void) {
+async function openMic(onChunk: (x: Float32Array) => void) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   const ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(chrome.runtime.getURL('capture-worklet.js'));
-  const src = ctx.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(ctx, 'capture-16k');
-  node.port.onmessage = (e: MessageEvent<Float32Array>) => onChunk(e.data);
-  src.connect(node);
-  const mute = ctx.createGain(); mute.gain.value = 0; node.connect(mute).connect(ctx.destination);
-  return async () => {
-    node.port.onmessage = null; src.disconnect();
-    stream.getTracks().forEach((t) => t.stop());
-    await ctx.close();
-  };
+  const close = async () => { stream.getTracks().forEach((t) => t.stop()); await ctx.close().catch(() => {}); };
+  try {
+    await ctx.audioWorklet.addModule(chrome.runtime.getURL('capture-worklet.js'));
+    const src = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, 'capture-16k');
+    node.port.onmessage = (e: MessageEvent<Float32Array>) => onChunk(e.data);
+    src.connect(node);
+    const mute = ctx.createGain(); mute.gain.value = 0; node.connect(mute).connect(ctx.destination);
+    return async () => { node.port.onmessage = null; src.disconnect(); await close(); };
+  } catch (err) { await close(); throw err; }
 }
 
 function armIdle() {
@@ -70,55 +78,89 @@ function armIdle() {
 
 async function start(m: ToOffscreen & { type: 'start' }) {
   clearTimeout(idleTimer);
-  if (stopMic) return;
-  void send({ type: 'status', state: 'loading', loaded: 0, total: 1 });
+  idleMinutes = m.idleMinutes;
+  if (stopMic) { void send({ type: 'status', state: 'listening' }); return; } // already listening
+  const g = generation;
+  undelivered = [];
   try {
-    await ensureWorker(m.threads);
-  } catch (err) {
-    void send({ type: 'status', state: 'error', detail: String((err as Error).message) });
-    return;
+    void send({ type: 'status', state: 'loading', loaded: 0, total: 1 });
+    // test builds only: a slow model load, to test stopping while it loads
+    if (__PHUT_E2E__ && m.loadDelayMs) await new Promise((r) => setTimeout(r, m.loadDelayMs));
+    try {
+      await ensureWorker(m.threads);
+    } catch (err) {
+      if (g === generation) void send({ type: 'status', state: 'error', detail: `The speech model did not load: ${(err as Error).message}` });
+      return;
+    }
+    if (g !== generation) return; // stopped while loading
+    toWorker({ type: 'start', pauseMs: m.pauseMs });
+    let close: () => Promise<void>;
+    try {
+      close = await openMic((x) => worker?.postMessage({ type: 'audio', samples: x } satisfies WorkerIn, [x.buffer]));
+    } catch (err) {
+      toWorker({ type: 'stop' });
+      if (g !== generation) return;
+      const name = (err as DOMException).name;
+      void send(name === 'NotAllowedError' || name === 'SecurityError' ? { type: 'mic-denied' } : { type: 'status', state: 'error', detail: `Microphone: ${(err as Error).message}` });
+      return;
+    }
+    if (g !== generation) { await close(); toWorker({ type: 'stop' }); return; } // stopped while the mic opened
+    stopMic = close;
+    void send({ type: 'status', state: 'listening' });
+  } finally {
+    if (!stopMic) armIdle();
   }
-  toWorker({ type: 'start', pauseMs: m.pauseMs });
-  try {
-    stopMic = await startMic((x) => worker?.postMessage({ type: 'audio', samples: x } satisfies WorkerIn, [x.buffer]));
-  } catch (err) {
-    const name = (err as DOMException).name;
-    toWorker({ type: 'stop' });
-    void send(name === 'NotAllowedError' || name === 'SecurityError' ? { type: 'mic-denied' } : { type: 'status', state: 'error', detail: `Microphone: ${(err as Error).message}` });
-    return;
-  }
-  void send({ type: 'status', state: 'listening' });
 }
 
 async function stop() {
   const s = stopMic; stopMic = undefined;
-  await s?.();
-  if (worker && ready) { const done = next('stopped'); toWorker({ type: 'stop' }); await done; }
-  void send({ type: 'stopped' });
-  armIdle();
+  try {
+    await s?.();
+    if (worker && ready) {
+      // the worker types out the phrase in progress, then answers; it answers even when that fails
+      const done = next('stopped', 10_000);
+      toWorker({ type: 'stop' });
+      await done;
+    }
+  } finally {
+    void send({ type: 'stopped' });
+    armIdle();
+  }
 }
 
-function copy(text: string) {
+function copy(text: string): number {
+  if (text.trim()) undelivered.push(text.trim());
   const t = document.getElementById('clip') as HTMLTextAreaElement;
-  t.value = text; t.select(); document.execCommand('copy');
+  t.value = undelivered.join(' '); t.select(); document.execCommand('copy'); t.value = '';
+  return undelivered.length;
 }
 
-chrome.runtime.onMessage.addListener((m: ToOffscreen & { idleMinutes?: number }, _s, reply) => {
-  if (m.to !== 'offscreen') return;
-  if (m.idleMinutes) idleMinutes = m.idleMinutes;
+let queue: Promise<unknown> = Promise.resolve();
+function enqueue(fn: () => Promise<unknown> | unknown) {
+  queue = queue.then(fn).catch((err) => { console.error(err); void send({ type: 'status', state: 'error', detail: String(err) }); });
+  return queue;
+}
+
+chrome.runtime.onMessage.addListener((m: ToOffscreen, sender, reply) => {
+  // only the service worker talks to this document
+  if (m?.to !== 'offscreen' || sender.id !== chrome.runtime.id || sender.tab || sender.url !== chrome.runtime.getURL('sw.js')) return;
   switch (m.type) {
-    case 'start': void start(m); break;
-    case 'stop': void stop(); break;
+    case 'start': void enqueue(() => start(m)); break;
+    case 'stop': generation++; void enqueue(stop); break;
     case 'cancel': if (worker) toWorker({ type: 'cancel' }); break;
-    case 'copy': copy(m.text); break;
+    case 'copy': reply({ phrases: copy(m.text) }); return;
+    case 'probe':
+      if (!__PHUT_E2E__) return;
+      reply({ micOpen: !!stopMic });
+      return;
     case 'bench':
-      // measurement hook for M0 and the end-to-end test: load, then run clips as a stream in pieces
+      if (!__PHUT_E2E__) return;
+      // measurement hook (test builds only): load, then run clips as a stream in pieces
       void (async () => {
         const r = await ensureWorker(m.threads);
-        const res = next('bench');
+        const res = next('bench', 600_000);
         toWorker({ type: 'bench', urls: m.urls, piece: m.piece ?? 1600 });
-        const results = (await res).results;
-        // memory of this document and its workers (needs cross-origin isolation); may take a few seconds
+        const results = (await res)?.results;
         let memory: unknown = null;
         const pm = performance as Performance & { measureUserAgentSpecificMemory?: () => Promise<unknown> };
         if (m.memory && crossOriginIsolated && pm.measureUserAgentSpecificMemory) memory = await pm.measureUserAgentSpecificMemory();

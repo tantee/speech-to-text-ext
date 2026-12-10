@@ -4,17 +4,28 @@ name: Release
 # chrome-web-store environment, upload it to the Chrome Web Store and submit it for review as a staged publish.
 # Publishing after approval stays manual in the Developer Dashboard.
 #
-# Set up once by the owner (never in this file):
-#   environment "chrome-web-store" with required reviewers, and these environment secrets:
+# Run it by hand (Actions > Release > Run workflow) for a dry run: it builds, uploads the zip to the Web Store as a
+# draft and stops before the publish call; it never creates a GitHub release. Untick "dry_run" only to re-run a
+# failed publish, and only from a v* tag (the job refuses other refs).
+#
+# Set up once by the owner (never in this file), before the first tag:
+#   environment "chrome-web-store" with required reviewers (Settings > Environments). Without reviewers the upload
+#   job runs unattended on any v* tag; confirm they are set. Restrict the environment to tags v*. Its secrets:
 #     CWS_PUBLISHER_ID, CWS_EXTENSION_ID              (Developer Dashboard)
 #     GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_SERVICE_ACCOUNT  (service account added to the publisher)
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Upload to the Web Store but do not submit it for review
+        type: boolean
+        default: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -23,14 +34,15 @@ jobs:
     outputs:
       zip: ${{ steps.pkg.outputs.zip }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Tag matches package.json
+        if: github.event_name == 'push'
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: pnpm fetch-model
         env:
@@ -39,13 +51,25 @@ jobs:
       - run: pnpm build && pnpm package
       - id: pkg
         run: echo "zip=$(ls phut-*.zip)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package
           path: phut-*.zip
+
+  github-release:
+    # the only job with write access; it runs no project code
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: package
       - name: GitHub release
         run: |
-          gh release create "$GITHUB_REF_NAME" phut-*.zip --title "Phut $GITHUB_REF_NAME" --notes "Speech recognition: Paxa PoopeyASR by Paxa Labs (https://huggingface.co/paxalabs/paxa-poopeyasr-50m), CC BY-SA 4.0, converted to ONNX and quantised to int8 (see models/paxa-poopeyasr-50m/CHANGES.md in the package). Not endorsed by Paxa Labs."
+          gh release create "$GITHUB_REF_NAME" phut-*.zip --repo "$GITHUB_REPOSITORY" --title "Phut $GITHUB_REF_NAME" --notes "Speech recognition: Paxa PoopeyASR by Paxa Labs (https://huggingface.co/paxalabs/paxa-poopeyasr-50m), CC BY-SA 4.0, converted to ONNX and quantised to int8 (see models/paxa-poopeyasr-50m/CHANGES.md in the package). Not endorsed by Paxa Labs."
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -57,10 +81,10 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: package
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         id: auth
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -72,8 +96,10 @@ jobs:
           TOKEN: ${{ steps.auth.outputs.access_token }}
           ITEM: publishers/${{ secrets.CWS_PUBLISHER_ID }}/items/${{ secrets.CWS_EXTENSION_ID }}
           ZIP: ${{ needs.build.outputs.zip }}
+          DRY_RUN: ${{ github.event_name != 'push' && inputs.dry_run }}
         run: |
           set -euo pipefail
+          if [ "$DRY_RUN" != "true" ] && [[ "$GITHUB_REF" != refs/tags/v* ]]; then echo "publish only from a v* tag"; exit 1; fi
           api=https://chromewebstore.googleapis.com
           curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" \
             --data-binary "@$ZIP" "$api/upload/v2/$ITEM:upload" | tee upload.json
@@ -84,5 +110,6 @@ jobs:
             state=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api/v2/$ITEM:fetchStatus" | tee status.json | jq -r '.lastAsyncUploadState')
           done
           [ "$state" = "SUCCEEDED" ] || { echo "upload state: $state"; cat status.json 2>/dev/null; exit 1; }
+          if [ "$DRY_RUN" = "true" ]; then echo "dry run: uploaded, not submitted"; exit 0; fi
           curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
             -d '{"publishType":"STAGED_PUBLISH"}' "$api/v2/$ITEM:publish"

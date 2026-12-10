@@ -1,6 +1,6 @@
 // M0: load time, memory and real-time factor of the engine inside the extension's offscreen document.
 //   node scripts/m0-measure.mjs <dir with .wav clips and optional manifest.jsonl> [out.json]
-// Needs a build (pnpm build) and Playwright's Chromium.
+// Needs a test build (PHUT_E2E=1 pnpm build: the bench hook is compiled out of store builds) and Playwright's Chromium.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';

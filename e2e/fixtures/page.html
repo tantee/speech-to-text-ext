@@ -3,5 +3,14 @@
 <body>
 <textarea id="ta" rows="4" cols="60"></textarea>
 <input id="in" type="text" size="60">
+<input id="pw" type="password">
 <div id="ce" contenteditable="true" style="border:1px solid #ccc;min-height:3em"></div>
+<!-- like Slate or Lexical: cancels the browser's own insert and applies the text a moment later -->
+<div id="late" contenteditable="true" style="border:1px solid #ccc;min-height:3em"></div>
+<script>
+  const late = document.getElementById('late');
+  const apply = (t) => setTimeout(() => { late.textContent += t; }, 20);
+  late.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertText') { e.preventDefault(); apply(e.data); } });
+  late.addEventListener('paste', (e) => { e.preventDefault(); apply(e.clipboardData.getData('text/plain')); });
+</script>
 </body></html>

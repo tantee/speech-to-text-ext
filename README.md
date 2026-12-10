@@ -42,10 +42,11 @@ pnpm test                         # unit tests (vitest)
 PHUT_E2E=1 pnpm build && pnpm e2e # end to end: Chromium with the extension and a fake microphone (Playwright)
 ```
 
-The end-to-end build adds `http://localhost` host access so tests can start dictation without a key press; never ship
-it (`pnpm package` refuses it). Manual checks for real sites are in [docs/testing.md](docs/testing.md).
+The end-to-end build adds `http://localhost` host access and test hooks (`globalThis.phut` in the service worker,
+benchmarks, a slow-load switch) so tests can drive dictation without a key press; store builds compile the hooks out.
+Never ship it (`pnpm package` refuses it). Manual checks for real sites are in [docs/testing.md](docs/testing.md).
 `test/paxa.test.ts` compares the engine with Paxa's `infer.py` when `PAXA_ONNX_DIR` and `PAXA_REF_DIR` are set.
-`node scripts/m0-measure.mjs <dir of 16 kHz WAVs>` measures load time, memory and speed.
+`node scripts/m0-measure.mjs <dir of 16 kHz WAVs>` (after `PHUT_E2E=1 pnpm build`) measures load time, memory and speed.
 
 ## How it works
 
@@ -67,6 +68,17 @@ requests, no analytics.
 The converted model is not in git. It is the `model-v1` prerelease asset of this repository, pinned by SHA-256 in
 `models.lock.json`, and it ships only inside the extension package with Paxa's `LICENSE` (CC BY-SA 4.0), `NOTICE` and a
 `CHANGES.md` that describes the conversion. To rebuild it from Paxa's weights, see `scripts/paxa/export_onnx.py`.
+
+## Releasing
+
+Push a tag `vX.Y.Z` that matches `package.json`. `.github/workflows/release.yml` builds and tests with a read-only
+token, attaches the zip to a GitHub release from a separate job, and uploads it to the Chrome Web Store as a staged
+publish after approval in the `chrome-web-store` environment. Run the workflow by hand for a dry run: it uploads but
+does not submit. Actions are pinned to commit SHAs.
+
+Before the first tag the owner must, in Settings > Environments > `chrome-web-store`: add required reviewers (without
+them the upload runs unattended on any `v*` tag), limit deployments to `v*` tags, and add the four secrets listed at
+the top of the workflow.
 
 ## Licences
 

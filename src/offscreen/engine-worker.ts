@@ -40,7 +40,11 @@ let running = false;
 
 let queue = Promise.resolve();
 self.onmessage = (e: MessageEvent<WorkerIn>) => {
-  queue = queue.then(() => handle(e.data)).catch((err) => post({ type: 'error', message: String((err as Error)?.message ?? err) }));
+  queue = queue.then(() => handle(e.data)).catch((err) => {
+    // stop listening after a failure so a broken stream reports once, not once per audio chunk
+    running = false; stream = undefined; preroll = [];
+    post({ type: 'error', message: String((err as Error)?.message ?? err) });
+  });
 };
 
 async function commit() {
@@ -82,8 +86,12 @@ async function handle(msg: WorkerIn) {
       return;
     }
     case 'stop':
-      if (running) { running = false; await commit(); stream = undefined; }
-      post({ type: 'stopped' });
+      try {
+        if (running) { running = false; await commit(); }
+      } finally {
+        stream = undefined;
+        post({ type: 'stopped' });
+      }
       return;
     case 'cancel':
       if (model) stream = model.stream();
@@ -91,6 +99,7 @@ async function handle(msg: WorkerIn) {
       post({ type: 'preview', text: '', level: 0 });
       return;
     case 'bench': {
+      if (!__PHUT_E2E__) return; // measurement hook, test builds only
       const results: BenchResult[] = [];
       for (const url of msg.urls) {
         const audio = await decodeWav(await (await fetch(url)).arrayBuffer());
