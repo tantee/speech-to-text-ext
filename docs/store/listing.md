@@ -41,8 +41,8 @@ using, with a speech recognition model that runs entirely on your computer.
 **Data use:** no data types collected. Certify: not sold to third parties; not used or transferred for purposes
 unrelated to the single purpose; not used for creditworthiness or lending.
 
-**Privacy policy URL:** the published copy of [docs/privacy.md](../privacy.md) (GitHub Pages, once the repository is
-public).
+**Privacy policy URL:** <https://github.com/tantee/speech-to-text-ext/blob/main/docs/privacy.md>
+([docs/privacy.md](../privacy.md); the repository is public).
 
 **Images:** icon 128×128 from `assets/icon.svg` (`node scripts/icons.mjs`); screenshots 1280×800: dictating in Gmail,
 the bubble with a Thai and English phrase, settings, setup page. Promo tile 440×280.

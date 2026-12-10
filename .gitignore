@@ -8,4 +8,5 @@ public/models
 public/datasets
 .vitest
 public/LICENSE.txt
+public/NOTICE.txt
 phut-*.zip

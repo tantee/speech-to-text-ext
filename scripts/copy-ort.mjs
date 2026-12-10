@@ -10,3 +10,4 @@ mkdirSync(out, { recursive: true });
 for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) copyFileSync(join(dist, f), new URL(f, out));
 console.log('copied ONNX Runtime WASM files to public/ort/');
 copyFileSync(new URL('../LICENSE', import.meta.url), new URL('../public/LICENSE.txt', import.meta.url));
+copyFileSync(new URL('../NOTICE', import.meta.url), new URL('../public/NOTICE.txt', import.meta.url));

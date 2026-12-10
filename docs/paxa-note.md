@@ -22,7 +22,9 @@ Since your Hugging Face repository is gated, I wanted to let you know about this
 credit worded differently, or have any concern about the converted weights being distributed this way, please tell me
 and I will change it.
 
-[Link to the extension or repository, once public]
+Repository: <https://github.com/tantee/speech-to-text-ext>
+
+[Link to the extension in the Chrome Web Store, once published]
 
 Best regards,
 [Name]
