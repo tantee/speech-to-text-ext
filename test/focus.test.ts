@@ -138,6 +138,27 @@ describe('content script', () => {
     expect(sent.filter((m) => m.type === 'focus-moved')).toHaveLength(1);
   });
 
+  it('when stopping because the focus left for where Phut may not type, types the last phrase into the old field, never copies', async () => {
+    $('ta').focus();
+    await begin();
+    vi.mocked(document.hasFocus).mockReturnValue(false); // the focus went to another tab
+    await send({ to: 'content', type: 'phrase', text: 'last words', toLast: true });
+    await end();
+    expect($<HTMLTextAreaElement>('ta').value).toBe('Last words');
+    expect(sent.some((m) => m.type === 'copy')).toBe(false);
+  });
+
+  it('gives the focus back after typing the last phrase when it went into a frame of this page', async () => {
+    $('ta').focus();
+    await begin();
+    $('btn').focus(); // stands for a frame Phut cannot see into
+    await send({ to: 'content', type: 'phrase', text: 'done', toLast: true });
+    await end();
+    expect($<HTMLTextAreaElement>('ta').value).toBe('Done');
+    expect(document.activeElement).toBe($('btn'));
+    expect(sent.some((m) => m.type === 'copy')).toBe(false);
+  });
+
   it('does not stop the session when dictation moves into this frame with a password field focused', async () => {
     $('pw').focus();
     await begin(true);

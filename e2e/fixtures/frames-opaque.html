@@ -1,0 +1,8 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Phut foreign frame test page</title></head>
+<body>
+<textarea id="top" rows="4" cols="60"></textarea>
+<!-- ?frame=<url>: a frame from a host Phut may not access, like a frame from another site -->
+<iframe id="f" width="600" height="200"></iframe>
+<script>document.getElementById('f').src = new URLSearchParams(location.search).get('frame');</script>
+</body></html>

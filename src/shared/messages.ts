@@ -28,7 +28,8 @@ export type ToContent =
   | { to: 'content'; type: 'begin'; session: number; resume?: boolean }
   | { to: 'content'; type: 'status'; state: EngineState; detail?: string }
   | { to: 'content'; type: 'preview'; text: string; level: number }
-  | { to: 'content'; type: 'phrase'; text: string }
+  /** toLast: dictation is stopping because the focus left for where Phut may not type; type into the field it was in */
+  | { to: 'content'; type: 'phrase'; text: string; toLast?: boolean }
   /** moved: the session goes on in another frame or tab */
   | { to: 'content'; type: 'end'; moved?: boolean };
 

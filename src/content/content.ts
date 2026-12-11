@@ -62,24 +62,33 @@ function setup(): () => void {
   };
 
   /** Type the whole of `text` into `target`, the field that had focus when the phrase arrived. */
-  async function type(target: Field | null, text: string) {
+  async function type(target: Field | null, text: string, toLast = false) {
+    if (toLast) {
+      // dictation is stopping because the focus left for where Phut may not type: this field or nowhere, never copied.
+      // Typing focuses the field; if the focus went into a frame of this page, give it back to that frame.
+      const away = document.hasFocus() ? deepActive() : null;
+      if (target?.isConnected && await insertText(target, text)) last = { field: target, text };
+      if (away && away !== target && away instanceof HTMLElement) away.focus();
+      return;
+    }
     if (!target || !target.isConnected) { copyInstead(text, document.hasFocus() ? 'No text field is focused.' : 'The page lost focus.'); return; }
     if (await insertText(target, text)) { last = { field: target, text }; bubble.set({ text: '', status: '' }); bubble.place(target); }
     else copyInstead(text, 'This field did not take the text.');
   }
 
-  async function phrase(raw: string) {
+  async function phrase(raw: string, toLast = false) {
     if (blocked) return;
-    // looked up now, not when dictation started: the text goes where the focus is
-    const target = focusTarget().field;
+    // looked up now, not when dictation started: the text goes where the focus is (or, when dictation is stopping
+    // because the focus left for where Phut may not type, into the field it was in)
+    const target = toLast ? field : focusTarget().field;
     if (target && target !== field) { field = target; bubble.place(field); }
     const cmd = settings.voiceCommands ? parseCommand(raw) : null;
     const before = () => (target ? textBefore(target) || (last?.field === target ? last.text : '') : '');
-    if (!cmd) { const t = tidy(raw, before()); if (t) await type(target, t); return; }
+    if (!cmd) { const t = tidy(raw, before()); if (t) await type(target, t, toLast); return; }
     switch (cmd.kind) {
-      case 'insert': await type(target, cmd.attach ? cmd.text : tidy(cmd.text, before())); break;
-      case 'newline': await type(target, '\n'); break;
-      case 'paragraph': await type(target, '\n\n'); break;
+      case 'insert': await type(target, cmd.attach ? cmd.text : tidy(cmd.text, before()), toLast); break;
+      case 'newline': await type(target, '\n', toLast); break;
+      case 'paragraph': await type(target, '\n\n', toLast); break;
       case 'stop': void sw({ to: 'sw', type: 'stop' }); break;
       case 'scratch':
         if (target && last && last.field === target && removeBeforeCaret(target, last.text)) { last = undefined; bubble.set({ status: 'Removed the last phrase' }); }
@@ -120,7 +129,7 @@ function setup(): () => void {
         else if (m.state === 'error') { failed = true; bubble.set({ state: 'idle', status: m.detail ?? 'Something went wrong.' }); }
         break;
       case 'preview': if (!blocked) bubble.set({ text: m.text, level: m.level }); break;
-      case 'phrase': void phrase(m.text).then(() => reply({ handled: true }), () => { copyInstead(m.text, 'Typing failed.'); reply({ handled: true }); }); return true;
+      case 'phrase': void phrase(m.text, m.toLast).then(() => reply({ handled: true }), () => { if (!m.toLast) copyInstead(m.text, 'Typing failed.'); reply({ handled: true }); }); return true;
       case 'end':
         active = false;
         listen(false);

@@ -19,8 +19,11 @@ sites. Load the unpacked build (README), allow the microphone on the setup tab, 
 - [ ] Click into another field while dictating (input, textarea, contenteditable, and back): the next phrase goes into
       the field you clicked, none of it into the old one, and the bubble moves with you.
 - [ ] Gmail compose: dictate into the body, click the subject line, keep talking: the phrase lands in the subject.
-- [ ] Switch to another tab while dictating and click a field: in a tab you dictated in before, the text follows; in a
-      new tab it is copied (badge tooltip says so) until you press the shortcut there, which moves dictation there.
+- [ ] Switch to another tab while dictating and click a field: in a tab you dictated in before, the text follows. In a
+      new tab, dictation stops: the phrase you finished lands in the old field, nothing is copied, the badge clears and
+      the microphone indicator goes off. Press the shortcut in the new field: a new session starts there.
+- [ ] Click into a frame from another site (an embedded editor or form) while dictating: dictation stops the same way
+      and the focus stays in the frame.
 - [ ] Click outside any field (page background, address bar) while dictating: the phrase is copied, not typed into
       the field you left.
 - [ ] chrome://extensions and chromewebstore.google.com: the badge shows "!" and the popup says it cannot type there.

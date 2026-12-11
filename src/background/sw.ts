@@ -2,8 +2,11 @@
  * Service worker: starts and stops dictation, injects the content script into the focused frame of the active tab
  * (activeTab), and relays the engine's phrases from the offscreen document to the frame that has focus. Before each
  * phrase, and whenever the focus leaves the dictation frame or tab, it looks for the focused text field and moves the
- * session there (another frame, or another tab Phut may type in). A phrase that cannot be delivered is never dropped:
- * it is copied to the clipboard (with the session's other undelivered phrases).
+ * session there (another frame, or another tab Phut may type in). When the focus goes where Phut may not type (a tab
+ * or frame it has no access to), dictation stops: finished phrases go into the field they were spoken for, the phrase
+ * in progress is dropped, and the microphone is released; the shortcut there starts a new session. A phrase that
+ * cannot be delivered otherwise is never dropped: it is copied to the clipboard (with the session's other undelivered
+ * phrases).
  */
 import type { ContentReply, EngineState, FromOffscreen, SwState, ToContent, ToOffscreen, ToSw } from '../shared/messages';
 import { autoThreads, loadSettings } from '../shared/settings';
@@ -21,6 +24,8 @@ interface Session {
   attached: boolean;
   /** phrases copied because they could not be typed */
   copied: number;
+  /** the focus went where Phut may not type: stopping, and the last phrases go into the field dictation was in */
+  leaving?: boolean;
 }
 let session: Session | undefined;
 let testLoadDelayMs = 0; // test builds only
@@ -80,7 +85,8 @@ function setBadge(state: EngineState, title?: string) {
   void chrome.action.setTitle({ title: title ?? (state === 'listening' ? 'Phut: listening (press the shortcut again to stop)' : 'Phut: voice typing') });
 }
 
-interface FrameFocus { frameId: number; focused: boolean; editable: boolean }
+/** inFrame: the focused element is a frame, so the focus is inside it (in a frame Phut cannot see, if no other says so) */
+interface FrameFocus { frameId: number; focused: boolean; editable: boolean; inFrame: boolean }
 
 /** Which frames of a tab have focus and an editable element focused. Throws when Phut may not access the tab. */
 async function probe(tabId: number): Promise<FrameFocus[]> {
@@ -90,10 +96,10 @@ async function probe(tabId: number): Promise<FrameFocus[]> {
       let a: Element | null = document.activeElement;
       while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
       const editable = !!a && ((a as HTMLElement).isContentEditable || a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'file', 'hidden', 'range', 'color'].includes(a.type)));
-      return { focused: document.hasFocus(), editable };
+      return { focused: document.hasFocus(), editable, inFrame: a instanceof HTMLIFrameElement || a?.tagName === 'FRAME' };
     },
   });
-  return res.map((r) => ({ frameId: r.frameId, focused: !!r.result?.focused, editable: !!r.result?.editable }));
+  return res.map((r) => ({ frameId: r.frameId, focused: !!r.result?.focused, editable: !!r.result?.editable, inFrame: !!r.result?.inFrame }));
 }
 
 /** The frame that has focus and an editable element focused; 0 (the top frame) when it cannot be told. */
@@ -137,26 +143,43 @@ const moveTo = (tabId: number, frameId?: number) => serial(async () => move(tabI
 
 /**
  * Follow the focus: if a text field in another frame, or in another tab Phut may type in, has focus, move the session
- * there. False only when the focus is in a tab Phut may not access, so the text cannot be typed where the user is.
+ * there. 'away' when the focus is in a tab or frame Phut may not access, so the text cannot be typed where the user is.
+ * With no text field focused anywhere (the page background, the address bar, another app) the session stays put.
  */
-const follow = () => serial(async (): Promise<boolean> => {
+const follow = () => serial(async (): Promise<'here' | 'away'> => {
   await restoreSession();
-  if (!session?.attached) return true;
+  if (!session?.attached) return 'here';
+  if (session.leaving) return 'away';
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => [] as chrome.tabs.Tab[]);
-  if (tab?.id === undefined) return true;
+  if (tab?.id === undefined) return 'here';
   let frames: FrameFocus[];
-  try { frames = await probe(tab.id); } catch { return tab.id === session.tabId; }
+  try { frames = await probe(tab.id); } catch { return 'away'; } // a tab Phut has no access to
   const hit = frames.find((f) => f.focused && f.editable);
-  // no field has focus: leave the session where it is; that frame copies what it cannot type
-  if (!hit) return true;
-  return (await move(tab.id, hit.frameId)) || tab.id === session.tabId;
+  if (hit) return (await move(tab.id, hit.frameId)) ? 'here' : 'away';
+  // focused frames that all have a frame focused: the focus is in a frame Phut cannot see into
+  const focused = frames.filter((f) => f.focused);
+  if (focused.length && focused.every((f) => f.inFrame)) return 'away';
+  return 'here';
 });
 
+/**
+ * The focus went where Phut may not type: stop. The phrase in progress is dropped; phrases already finished go into
+ * the field they were spoken for. Not awaited by the engine queue, since `stopped` arrives through it.
+ */
+async function leave() {
+  if (!session || session.leaving) return;
+  session.leaving = true; await saveSession();
+  try { await toOffscreen({ to: 'offscreen', type: 'cancel' }); } catch { /* engine gone: stop() copes */ }
+  void stop();
+}
+
 let followTimer: ReturnType<typeof setTimeout> | undefined;
-/** The focus moved (another frame, tab or window): follow it once it has settled. */
+/** The focus moved (another frame, tab or window): follow it once it has settled, or stop if Phut cannot go there. */
 function followSoon() {
   clearTimeout(followTimer);
-  followTimer = setTimeout(() => void (session?.attached && follow()), 150);
+  followTimer = setTimeout(() => {
+    if (session?.attached && !session.leaving) void follow().then((w) => { if (w === 'away') void leave(); });
+  }, 150);
 }
 
 let stopping: Promise<void> | undefined;
@@ -221,8 +244,9 @@ async function finish() {
 async function toggle(tab?: chrome.tabs.Tab, fromShortcut = false) {
   if (starting) { await starting; await stop(); return; } // pressed again while starting: stop
   await restoreSession();
-  // the shortcut in another tab moves dictation there (pressing it is what lets Phut type in that tab)
-  if (fromShortcut && session?.attached && !stopping && tab?.id !== undefined && tab.id !== session.tabId && await moveTo(tab.id)) return;
+  // the shortcut in another tab (or after the focus left for one) starts afresh there: pressing it is what lets Phut
+  // type in that tab
+  if (fromShortcut && session && tab?.id !== undefined && (session.leaving || tab.id !== session.tabId)) { await stop(); await start(tab.id); return; }
   if (session || stopping) { await stop(); return; }
   if (tab?.id === undefined) return;
   await start(tab.id);
@@ -273,9 +297,10 @@ async function fromOffscreen(m: FromOffscreen) {
     case 'preview': await deliver({ to: 'content', type: 'preview', text: m.text, level: m.level }); return;
     case 'phrase':
       // the whole phrase goes to the field that has focus now, wherever dictation started
-      if (!(await follow())) {
-        await copyUndelivered(m.text);
-        void chrome.action.setTitle({ title: 'Phut cannot type in this tab yet: press the Phut shortcut in it to dictate there. The text was copied.' });
+      if ((await follow()) === 'away') {
+        // the user went where Phut may not type: this phrase goes where it was spoken, then dictation stops
+        void leave();
+        await deliver({ to: 'content', type: 'phrase', text: m.text, toLast: true });
         return;
       }
       if (!(await deliver({ to: 'content', type: 'phrase', text: m.text }))) await copyUndelivered(m.text);
@@ -336,6 +361,7 @@ if (__PHUT_E2E__) {
   Object.assign(globalThis, {
     phut: {
       start, stop, follow,
+      shortcut: async (tabId: number) => toggle(await chrome.tabs.get(tabId), true),
       bench: async (urls: string[], threads: number, piece?: number, memory?: boolean) => {
         await ensureOffscreen();
         return chrome.runtime.sendMessage({ to: 'offscreen', type: 'bench', urls, threads, piece, memory } satisfies ToOffscreen);
