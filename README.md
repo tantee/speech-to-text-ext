@@ -12,6 +12,8 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
 
 - Click into a text field, press **Alt+Shift+D** (⌥⇧D on a Mac), speak. Each phrase is typed when you pause.
   Press the shortcut again to stop. Or right-click a field → **Dictate here**, or use the toolbar button.
+- Dictation follows the cursor: click into another field, a frame or another tab while you speak, and the next phrase
+  goes there. In a tab you have not dictated in yet, press the shortcut there once so Phut may type in it.
 - **Esc** drops the phrase you are still saying. **Ctrl+Z / ⌘Z** undoes the last phrase.
 - Voice commands, said on their own: “ขึ้นบรรทัดใหม่” / “new line”, “ขึ้นย่อหน้าใหม่” / “new paragraph”,
   “ลบวลีล่าสุด” / “scratch that”, “หยุดพิมพ์” / “stop dictation”, “จุด” / “period”, “คอมมา” / “comma”,

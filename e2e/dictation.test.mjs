@@ -120,3 +120,79 @@ test('stopping mid-phrase types the rest of the phrase instead of copying it', a
   assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
   await page.close();
 });
+
+/** Wait until `read()` returns text other than `from`; returns it. */
+async function changed(page, read, from = '', ms = 30_000) {
+  const deadline = Date.now() + ms;
+  let text = await read();
+  while (Date.now() < deadline && text === from) { await page.waitForTimeout(100); text = await read(); }
+  return text;
+}
+
+test('follows the focus to another field: the next phrase goes there, not into the old field', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'page.html');
+  await page.click('#ta');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const ta = () => page.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(page, ta), '', 'nothing typed into the first field');
+  await page.click('#ce');
+  const left = await ta(); // a phrase typed before the click is fine; none may land after it
+  const ce = () => page.$eval('#ce', (el) => el.textContent);
+  assert.notEqual(await changed(page, ce), '', 'the next phrase did not follow the focus');
+  await page.click('#in');
+  const inp = () => page.$eval('#in', (el) => el.value);
+  assert.notEqual(await changed(page, inp), '', 'the next phrase did not follow the focus to the input');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await page.waitForTimeout(500);
+  assert.equal(await ta(), left, 'text went on into the field that no longer had focus');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '', 'some text was copied instead of typed');
+  await page.close();
+});
+
+test('follows the focus into a frame', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'frames.html');
+  const frame = page.frame({ url: /page\.html$/ });
+  await frame.waitForSelector('#ta');
+  await page.click('#top');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const top = () => page.$eval('#top', (el) => el.value);
+  assert.notEqual(await changed(page, top), '', 'nothing typed into the top frame');
+  await frame.click('#ta');
+  const left = await top();
+  const inner = () => frame.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(page, inner), '', 'the next phrase did not follow the focus into the frame');
+  await page.click('#top');
+  const back = await top();
+  assert.equal(back, left, 'text went into the top frame while the frame had focus');
+  assert.notEqual(await changed(page, top, back), back, 'the next phrase did not follow the focus back to the top frame');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await page.waitForTimeout(500);
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await page.close();
+});
+
+test('follows the focus to another tab', async () => {
+  const a = await app.context.newPage();
+  await a.goto(server.url + 'page.html');
+  await a.click('#ta');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const ta = () => a.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(a, ta), '', 'nothing typed into the first tab');
+  const b = await app.context.newPage();
+  await b.goto(server.url + 'page.html');
+  await b.bringToFront();
+  await b.click('#in');
+  const left = await ta();
+  const inp = () => b.$eval('#in', (el) => el.value);
+  assert.notEqual(await changed(b, inp), '', 'the next phrase did not follow the focus to the other tab');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await b.waitForTimeout(500);
+  assert.equal(await ta(), left, 'text went on into the tab that was left');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await a.close(); await b.close();
+});

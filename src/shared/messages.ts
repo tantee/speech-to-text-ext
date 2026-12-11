@@ -24,11 +24,13 @@ export type FromOffscreen =
 
 /** service worker -> content script */
 export type ToContent =
-  | { to: 'content'; type: 'begin'; session: number }
+  /** resume: the session goes on here after the focus moved to this frame (it does not start over) */
+  | { to: 'content'; type: 'begin'; session: number; resume?: boolean }
   | { to: 'content'; type: 'status'; state: EngineState; detail?: string }
   | { to: 'content'; type: 'preview'; text: string; level: number }
   | { to: 'content'; type: 'phrase'; text: string }
-  | { to: 'content'; type: 'end' };
+  /** moved: the session goes on in another frame or tab */
+  | { to: 'content'; type: 'end'; moved?: boolean };
 
 /** what the content script answers to every message: `handled` false means it could not take it */
 export interface ContentReply { handled: boolean }
@@ -39,6 +41,8 @@ export type ToSw =
   | { to: 'sw'; type: 'stop' }
   | { to: 'sw'; type: 'cancel' }
   | { to: 'sw'; type: 'copy'; text: string }
+  /** the dictation frame lost focus: find out where it went */
+  | { to: 'sw'; type: 'focus-moved' }
   | { to: 'sw'; type: 'get-state' };
 
 export interface SwState { state: EngineState; tabId?: number; frameId?: number; detail?: string }

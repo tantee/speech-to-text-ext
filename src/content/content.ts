@@ -1,20 +1,25 @@
 /**
- * Content script, injected into the focused frame only when dictation starts (activeTab).
- * Remembers the field, shows the bubble, and types each finished phrase. Every injection replaces the previous
- * instance in this frame, so a script orphaned by an extension update or reload never blocks a new one.
+ * Content script, injected into the focused frame when dictation starts (activeTab), and into any other frame of the
+ * tab that dictation follows the focus to. Shows the bubble and types each finished phrase into the editable element
+ * that has focus when the phrase arrives: clicking into another field during dictation moves the text there. Every
+ * injection replaces the previous instance in this frame, so a script orphaned by an extension update or reload never
+ * blocks a new one.
  */
 import type { ContentReply, ToContent, ToSw } from '../shared/messages';
 import { DEFAULTS, type Settings } from '../shared/settings';
 import { parseCommand, tidy } from '../shared/text';
 import { Bubble } from './bubble';
-import { deepActive, editableOf, inDocsEventFrame, insertText, isSensitive, removeBeforeCaret, textBefore, type Field } from './insert';
+import { deepActive, editableOf, focusTarget, insertText, isSensitive, removeBeforeCaret, textBefore, type Field } from './insert';
 
 declare global { interface Window { __phutTeardown?: () => void } }
 
 const sw = (m: ToSw) => chrome.runtime.sendMessage(m).catch(() => undefined);
 
 function setup(): () => void {
+  /** the field the bubble points at: the focused one, updated as focus moves; never used to decide where text goes */
   let field: Field | null = null;
+  /** the dictation session this frame last took part in; a new one starts over */
+  let session = 0;
   let active = false;
   let blocked = false;
   let settings: Settings = DEFAULTS;
@@ -25,11 +30,28 @@ function setup(): () => void {
   const paste = navigator.platform.startsWith('Mac') ? '⌘V' : 'Ctrl+V';
 
   const onKey = (e: KeyboardEvent) => {
-    // only while the dictation field has focus, so the page's own Esc (dialogs, menus) keeps working elsewhere
-    if (!active || e.key !== 'Escape' || !field || editableOf(deepActive()) !== field) return;
+    // only while a text field has focus, so the page's own Esc (dialogs, menus) keeps working elsewhere
+    if (!active || e.key !== 'Escape' || !focusTarget().field) return;
     e.preventDefault(); e.stopPropagation();
     void sw({ to: 'sw', type: 'cancel' });
     bubble.set({ text: '', status: 'Phrase dropped' });
+  };
+
+  // the bubble follows the focus inside this frame
+  const onFocusIn = () => {
+    if (!active) return;
+    const t = focusTarget().field;
+    if (t && t !== field) { field = t; bubble.place(field); }
+  };
+  // focus left this frame (to another frame, tab or window): the service worker looks for where it went
+  const onBlur = () => { if (active) void sw({ to: 'sw', type: 'focus-moved' }); };
+
+  const listen = (on: boolean) => {
+    if (on) {
+      window.addEventListener('keydown', onKey, true); window.addEventListener('focusin', onFocusIn, true); window.addEventListener('blur', onBlur);
+    } else {
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('focusin', onFocusIn, true); window.removeEventListener('blur', onBlur);
+    }
   };
 
   const copyInstead = (text: string, why: string) => {
@@ -39,28 +61,28 @@ function setup(): () => void {
     bubble.set({ status: `${why} Copied ${copied > 1 ? `${copied} phrases` : 'it'}: press ${paste} to paste.` });
   };
 
-  async function type(text: string) {
-    if (!field || !field.isConnected) { copyInstead(text, 'No text field.'); return; }
-    if (!(field.ownerDocument.hasFocus() && editableOf(deepActive(field.ownerDocument)) === field) && !inDocsEventFrame()) {
-      // focus moved: never type into a different place
-      copyInstead(text, 'The field lost focus.'); return;
-    }
-    if (await insertText(field, text)) { last = { field, text }; bubble.set({ text: '', status: '' }); bubble.place(field); }
+  /** Type the whole of `text` into `target`, the field that had focus when the phrase arrived. */
+  async function type(target: Field | null, text: string) {
+    if (!target || !target.isConnected) { copyInstead(text, document.hasFocus() ? 'No text field is focused.' : 'The page lost focus.'); return; }
+    if (await insertText(target, text)) { last = { field: target, text }; bubble.set({ text: '', status: '' }); bubble.place(target); }
     else copyInstead(text, 'This field did not take the text.');
   }
 
   async function phrase(raw: string) {
     if (blocked) return;
+    // looked up now, not when dictation started: the text goes where the focus is
+    const target = focusTarget().field;
+    if (target && target !== field) { field = target; bubble.place(field); }
     const cmd = settings.voiceCommands ? parseCommand(raw) : null;
-    const before = () => (field ? textBefore(field) || (last?.field === field ? last.text : '') : '');
-    if (!cmd) { const t = tidy(raw, before()); if (t) await type(t); return; }
+    const before = () => (target ? textBefore(target) || (last?.field === target ? last.text : '') : '');
+    if (!cmd) { const t = tidy(raw, before()); if (t) await type(target, t); return; }
     switch (cmd.kind) {
-      case 'insert': await type(cmd.attach ? cmd.text : tidy(cmd.text, before())); break;
-      case 'newline': await type('\n'); break;
-      case 'paragraph': await type('\n\n'); break;
+      case 'insert': await type(target, cmd.attach ? cmd.text : tidy(cmd.text, before())); break;
+      case 'newline': await type(target, '\n'); break;
+      case 'paragraph': await type(target, '\n\n'); break;
       case 'stop': void sw({ to: 'sw', type: 'stop' }); break;
       case 'scratch':
-        if (field && last && last.field === field && removeBeforeCaret(field, last.text)) { last = undefined; bubble.set({ status: 'Removed the last phrase' }); }
+        if (target && last && last.field === target && removeBeforeCaret(target, last.text)) { last = undefined; bubble.set({ status: 'Removed the last phrase' }); }
         else bubble.set({ status: 'Nothing to remove here; use Ctrl+Z' });
         break;
     }
@@ -70,14 +92,19 @@ function setup(): () => void {
     if (m?.to !== 'content') return;
     switch (m.type) {
       case 'begin': {
+        // not focusTarget(): when started from the toolbar popup, the page gets its focus back only after this
         const el = deepActive();
-        active = true; last = undefined; failed = false; copied = 0;
-        blocked = isSensitive(el);
+        active = true; failed = false;
+        if (m.session !== session) { session = m.session; last = undefined; copied = 0; }
+        // a password field stops a new session; one that dictation moves into only gets nothing typed (type())
+        blocked = !m.resume && isSensitive(el);
         field = blocked ? null : editableOf(el);
         void chrome.storage.local.get('settings').then((g) => { settings = { ...DEFAULTS, ...(g.settings ?? {}) }; });
-        window.addEventListener('keydown', onKey, true);
+        listen(false); listen(true);
         bubble.show(field);
-        if (blocked) {
+        if (m.resume) {
+          bubble.set({ text: '', status: '' }); // the service worker sends the current state next
+        } else if (blocked) {
           // never listen for a password: stop at once
           bubble.set({ text: '', state: 'idle', status: 'Phut does not type passwords or codes.' });
           void sw({ to: 'sw', type: 'stop' });
@@ -96,9 +123,10 @@ function setup(): () => void {
       case 'phrase': void phrase(m.text).then(() => reply({ handled: true }), () => { copyInstead(m.text, 'Typing failed.'); reply({ handled: true }); }); return true;
       case 'end':
         active = false;
-        window.removeEventListener('keydown', onKey, true);
+        listen(false);
         bubble.set({ state: 'idle', level: 0, text: '' });
-        bubble.hide(failed || blocked || copied ? 6000 : 1500);
+        // moved: dictation went on in another frame or tab, which shows its own bubble
+        bubble.hide(m.moved ? 0 : failed || blocked || copied ? 6000 : 1500);
         break;
     }
     reply({ handled: true });
@@ -107,7 +135,7 @@ function setup(): () => void {
 
   return () => {
     chrome.runtime.onMessage.removeListener(onMessage);
-    window.removeEventListener('keydown', onKey, true);
+    listen(false);
     bubble.hide(0);
   };
 }
