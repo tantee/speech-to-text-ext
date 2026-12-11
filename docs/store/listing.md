@@ -34,7 +34,7 @@ using, with a speech recognition model that runs entirely on your computer.
 | activeTab | To type the recognised text into the field you are using, only after you press the shortcut, click the toolbar button or choose "Dictate here". |
 | scripting | To add the small script that shows the dictation bubble and inserts the text into that tab, only when you start dictation. |
 | offscreen | To keep the microphone and the on-device speech model running in a hidden extension page while you type in a website; Manifest V3 service workers cannot use the microphone. |
-| storage | To save your settings on your computer. |
+| storage | To save your settings on your computer, and your text cleanup rules in Chrome sync storage so they follow your Chrome profile. |
 | contextMenus | To add "Dictate here" to the right-click menu of text fields. |
 | Remote code | No. All code, including the WebAssembly runtime, is in the package; the model weights are data. |
 

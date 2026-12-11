@@ -8,6 +8,8 @@
 import type { ContentReply, ToContent, ToSw } from '../shared/messages';
 import { DEFAULTS, type Settings } from '../shared/settings';
 import { parseCommand, tidy } from '../shared/text';
+import { loadCleanup, phraseText, prepareConfig, type Prepared } from '../shared/cleanup';
+import { cleanedNote, isRestoreKey, restoreOriginal } from './cleanup-undo';
 import { Bubble } from './bubble';
 import { deepActive, editableOf, focusTarget, insertText, isSensitive, removeBeforeCaret, textBefore, type Field } from './insert';
 
@@ -23,15 +25,29 @@ function setup(): () => void {
   let active = false;
   let blocked = false;
   let settings: Settings = DEFAULTS;
-  let last: { field: Field; text: string } | undefined;
+  let cleanup: Prepared | null = null;
+  /** the last phrase typed; `original` is what was heard, when the cleanup changed it */
+  let last: { field: Field; text: string; original?: string } | undefined;
   let failed = false;
   let copied = 0;
   const bubble = new Bubble(document);
   const paste = navigator.platform.startsWith('Mac') ? '⌘V' : 'Ctrl+V';
 
   const onKey = (e: KeyboardEvent) => {
+    const here = focusTarget().field;
+    if (active && isRestoreKey(e) && last?.original && here && last.field === here) {
+      // only in the field the cleaned phrase went into, while it still has focus
+      e.preventDefault(); e.stopPropagation();
+      const { text, original } = last;
+      last = { field: here, text: original };
+      void restoreOriginal(here, text, original).then((ok) => {
+        if (!ok) last = undefined;
+        bubble.set({ status: ok ? 'Typed as heard' : 'The text has changed; use Ctrl+Z instead' });
+      });
+      return;
+    }
     // only while a text field has focus, so the page's own Esc (dialogs, menus) keeps working elsewhere
-    if (!active || e.key !== 'Escape' || !focusTarget().field) return;
+    if (!active || e.key !== 'Escape' || !here) return;
     e.preventDefault(); e.stopPropagation();
     void sw({ to: 'sw', type: 'cancel' });
     bubble.set({ text: '', status: 'Phrase dropped' });
@@ -61,18 +77,21 @@ function setup(): () => void {
     bubble.set({ status: `${why} Copied ${copied > 1 ? `${copied} phrases` : 'it'}: press ${paste} to paste.` });
   };
 
-  /** Type the whole of `text` into `target`, the field that had focus when the phrase arrived. */
-  async function type(target: Field | null, text: string, toLast = false) {
+  /**
+   * Type the whole of `text` into `target`, the field that had focus when the phrase arrived. `original` is what was
+   * heard, when the cleanup changed the phrase (Alt+Shift+Z types it instead).
+   */
+  async function type(target: Field | null, text: string, toLast = false, original?: string) {
     if (toLast) {
       // dictation is stopping because the focus left for where Phut may not type: this field or nowhere, never copied.
       // Typing focuses the field; if the focus went into a frame of this page, give it back to that frame.
       const away = document.hasFocus() ? deepActive() : null;
-      if (target?.isConnected && await insertText(target, text)) last = { field: target, text };
+      if (target?.isConnected && await insertText(target, text)) last = { field: target, text, original };
       if (away && away !== target && away instanceof HTMLElement) away.focus();
       return;
     }
     if (!target || !target.isConnected) { copyInstead(text, document.hasFocus() ? 'No text field is focused.' : 'The page lost focus.'); return; }
-    if (await insertText(target, text)) { last = { field: target, text }; bubble.set({ text: '', status: '' }); bubble.place(target); }
+    if (await insertText(target, text)) { last = { field: target, text, original }; bubble.set({ text: '', status: original ? cleanedNote(original) : '' }); bubble.place(target); }
     else copyInstead(text, 'This field did not take the text.');
   }
 
@@ -84,7 +103,8 @@ function setup(): () => void {
     if (target && target !== field) { field = target; bubble.place(field); }
     const cmd = settings.voiceCommands ? parseCommand(raw) : null;
     const before = () => (target ? textBefore(target) || (last?.field === target ? last.text : '') : '');
-    if (!cmd) { const t = tidy(raw, before()); if (t) await type(target, t, toLast); return; }
+    // cleanup rules run on the phrase whichever field it goes to
+    if (!cmd) { const p = phraseText(raw, before(), cleanup); if (p.text) await type(target, p.text, toLast, p.original); return; }
     switch (cmd.kind) {
       case 'insert': await type(target, cmd.attach ? cmd.text : tidy(cmd.text, before()), toLast); break;
       case 'newline': await type(target, '\n', toLast); break;
@@ -109,6 +129,7 @@ function setup(): () => void {
         blocked = !m.resume && isSensitive(el);
         field = blocked ? null : editableOf(el);
         void chrome.storage.local.get('settings').then((g) => { settings = { ...DEFAULTS, ...(g.settings ?? {}) }; });
+        void loadCleanup().then((c) => { cleanup = prepareConfig(c); }, () => { cleanup = null; });
         listen(false); listen(true);
         bubble.show(field);
         if (m.resume) {

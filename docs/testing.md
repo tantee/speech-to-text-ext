@@ -30,5 +30,10 @@ sites. Load the unpacked build (README), allow the microphone on the setup tab, 
 - [ ] Mic blocked (site settings of the extension): starting opens the setup page with a clear message.
 - [ ] Leave it idle 5 minutes after stopping: Chrome's Task Manager no longer lists the Phut offscreen page.
 - [ ] Settings: pause length and voice commands on/off take effect on the next phrase.
+- [ ] Cleanup: say “เอ่อ ผมใช้กิตฮับมาสามสิบห้าวัน”: it types “ผมใช้ GitHub มา 35 วัน” and the bubble shows what was heard;
+      Alt+Shift+Z (⌥⇧Z) replaces it with the words as heard. Turn a rule off in Settings → Cleanup: the next dictation
+      follows it.
+- [ ] Cleanup: add a replacement, export it, remove it, import the file: it is back. Signed in to Chrome on two
+      computers, it appears on the other.
 - [ ] About page: Paxa credit, CHANGES.md, NOTICE and LICENSE open.
 - [ ] Windows and macOS, light and dark mode: the bubble is readable.

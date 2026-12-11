@@ -63,4 +63,13 @@ describe('tidy', () => {
     expect(tidy('  a   b  ', 'x')).toBe(' a b');
     expect(tidy('   ', 'x')).toBe('');
   });
+  it('keeps new lines from spoken punctuation and adds no space before punctuation', () => {
+    expect(tidy('one\ntwo', 'x')).toBe(' one\ntwo');
+    expect(tidy(', and more', 'first')).toBe(', and more');
+    expect(tidy('\nnext', 'first')).toBe('\nnext');
+  });
+  it('can leave out the Thai-English space and the capitals', () => {
+    expect(tidy('ใช้GitHub', '', { space: false })).toBe('ใช้GitHub');
+    expect(tidy('hello i am', '', { capitalize: false })).toBe('hello i am');
+  });
 });

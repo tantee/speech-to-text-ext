@@ -2,6 +2,28 @@
 
 All notable changes to Phut. Versions follow `version` in `package.json`; a release is the tag `vX.Y.Z`.
 
+## 0.2.0
+
+### Added
+
+- Rule-based cleanup of each phrase before it is typed, on your computer, with no AI model
+  ([docs/cleanup.md](docs/cleanup.md)). Built-in rules, each of which can be turned off in **Settings → Cleanup**:
+  common misrecognitions and tech words (กิตฮับ → GitHub, เจสัน → JSON), hesitations said on their own (เอ่อ, อืม,
+  um), stutters (“the the”, “ผม ผม”), Thai numbers as digits (สามสิบห้า → 35, ร้อยละห้า → 5%, dates and times, with
+  a choice of Arabic or Thai digits), spoken punctuation inside a phrase (“comma”, “จุด”, “ขึ้นบรรทัดใหม่”; “literal
+  comma” types the word), spacing between Thai and English or digits, and capitals in English sentences. Removing
+  “แบบว่า”, “you know” and “I mean” is a separate rule, off by default.
+- Your own replacements (find → replace, whole word, optional regular expression) in the settings page, saved in
+  Chrome sync storage, with import and export as JSON. A **Try it** box shows what a phrase becomes.
+- **Alt+Shift+Z** (⌥⇧Z) while dictating types the last cleaned-up phrase as it was heard, in the field it went into
+  while that field has focus; the bubble shows the original after each phrase the cleanup changed.
+- Cleanup runs on every phrase in whichever field it goes to as dictation follows the focus (0.1.1).
+
+### Changed
+
+- Settings now say that cleanup settings follow your Chrome profile (sync storage); the other settings stay on this
+  computer. The privacy policy and About page say the same.
+
 ## 0.1.1
 
 ### Fixed

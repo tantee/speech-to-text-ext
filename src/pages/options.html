@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Phut settings</title><link rel="stylesheet" href="./pages.css"></head>
 <body><main>
 <h1>Phut settings</h1>
-<p class="muted">Saved on this computer only.</p>
+<p class="muted">Dictation settings are saved on this computer only; cleanup settings follow your Chrome profile (Chrome sync).</p>
 <h2>Shortcut</h2>
 <p>Start and stop: <kbd id="key">not set</kbd> · <a href="#" id="shortcuts">Change it</a></p>
 <h2>Dictation</h2>
@@ -11,6 +11,19 @@
 <label class="row">Free the speech model after idle (minutes)<input type="number" id="idleMinutes" min="1" max="120"></label>
 <label class="row">Processor threads (0 = automatic)<input type="number" id="threads" min="0" max="16"></label>
 <p id="saved" class="muted" style="height:1.5em"></p>
+<h2>Cleanup</h2>
+<p class="muted">Rules that tidy each phrase on this computer before it is typed, in this order. No AI and no network.
+After a phrase the cleanup changed, <kbd id="restoreKey">Alt+Shift+Z</kbd> types it the way it was heard. <a href="https://github.com/tantee/speech-to-text-ext/blob/main/docs/cleanup.md">What each rule does</a></p>
+<div id="rules"></div>
+<label class="row">Digits for Thai numbers<select id="digits"><option value="arabic">Arabic (35)</option><option value="thai">Thai (๓๕)</option></select></label>
+<h3>My replacements</h3>
+<p class="muted">Run after the built-in fixes. <b>Whole word</b> in Thai means the match does not split a syllable, since Thai has no spaces between words. With <b>Regex</b>, <i>Find</i> is a JavaScript regular expression and <i>Replace</i> may use $1.</p>
+<table id="userRules"><thead><tr><th>Find</th><th>Replace with</th><th title="Whole word">Word</th><th title="Regular expression">Regex</th><th></th></tr></thead><tbody></tbody></table>
+<p class="buttons"><button id="addRule">Add a replacement</button> <button id="exportRules">Export…</button> <button id="importRules">Import…</button><input type="file" id="importFile" accept="application/json,.json" hidden></p>
+<p id="ruleStatus" class="muted" role="status"></p>
+<h3>Try it</h3>
+<label class="col">Type what the speech model might write<input type="text" id="tryIn" placeholder="เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน comma ok"></label>
+<p class="tryOut" id="tryOut" aria-live="polite"></p>
 <h2>Microphone</h2>
 <p><a href="setup.html">Set up or check the microphone</a></p>
 <footer>Speech recognition: <a href="https://huggingface.co/paxalabs/paxa-poopeyasr-50m">Paxa PoopeyASR by Paxa Labs</a>, CC BY-SA 4.0 · <a href="about.html">About &amp; licences</a></footer>
