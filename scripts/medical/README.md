@@ -11,7 +11,9 @@ made up; never put real patient data in `terms.mjs`.
 | `synth.mjs` | Step 1: speaks every term (alone and in a carrier phrase) and sentence at two speeds into `public/datasets/medical/` (not committed) |
 | `hear.mjs` | Step 2: runs each clip through the model the way the extension does, into `heard.json` (committed: the record of what the model wrote) |
 | `build.mjs` | Step 3: makes `src/shared/cleanup/medical-data.ts` and `candidates.md` (what was left out, and why) |
-| `evaluate.mjs` | Step 4: measures before and after the pack into `REPORT.md` |
+| `evaluate.mjs` | Step 4: measures before and after the pack (exact list alone, and with near spellings) into `REPORT.md` |
+| `everyday-th.txt` | Everyday Thai words: seen 5 times or more in the Thai National Corpus, and a Thai dictionary (PyThaiNLP `tnc_freq.txt`, `words_th.txt`, CC0) |
+| `everyday.mjs` | The near-spelling guard: the everyday words that sound like a term, made by `build.mjs` into `MEDICAL_EVERYDAY` |
 | `mine.mjs`, `asr.mjs`, `paths.mjs` | Shared code: which model spellings are safe to replace; loading the model in Node |
 
 ## Re-running
@@ -38,6 +40,8 @@ model update, run all four steps: the model may write terms differently.
 2. If a Thai spelling is also an everyday word, leave the term out and say why in the comment at the top of `TERMS`.
 3. Run the four steps. Look at `candidates.md` and at the `// heard:` lines of the new term in `medical-data.ts`: a
    spelling the model wrote that is also a real word must not stay (add a test for it in `test/medical.test.ts`).
+   The end of `candidates.md` lists the everyday words near spellings leave alone; a spelling of a term found there
+   goes in `NEAR_OK` in `terms.mjs`.
 4. Add a sentence that uses it to `SENTENCES` (set `'test'`) to see it in context in `REPORT.md`.
 
 ## What makes a model spelling safe
@@ -51,6 +55,10 @@ model update, run all four steps: the model may write terms differently.
 
 At run time a Thai spelling is replaced only where the browser's Thai word breaker puts a word edge on both sides, so
 "ไอโอ" (I/O) is not replaced inside "ไอโอดีน".
+
+Near spellings (`compileNear` in `src/shared/cleanup/medical.ts`, with the key of `sound.ts`) work on drugs and
+clinical words only, never on an everyday word of `everyday-th.txt` (`MEDICAL_EVERYDAY`), and `evaluate.mjs`
+measures them on the everyday word list and on 20,000 made-up runs of frequent words as well as the guard sentences.
 
 ## Limits
 

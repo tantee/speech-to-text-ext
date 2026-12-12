@@ -5,11 +5,14 @@
  * Two parts, run by cleanPhrase where they belong among the other rules:
  * - medicalTerms(), right after the user's own replacements (so those still win): the replacement list in
  *   medical-data.ts, made by scripts/medical/ from what the speech model really writes. Whole words only.
+ * - medicalNear() (on by default, its own switch), right after: Thai spellings that sound like a drug or clinical word
+ *   of the list, or nearly so ("พาราเซตตามอน" -> paracetamol), by the sound-alike key of sound.ts.
  * - medicalFormat(), right after Thai numbers became digits: BP 120/80, T 38.5 °C, PR 88/min, 500 mg.
  * docs/medical-terms.md describes the pack for users and how to extend it.
  */
-import { MEDICAL_TERMS, MEDICAL_UNITS } from './medical-data';
+import { MEDICAL_EVERYDAY, MEDICAL_TERMS, MEDICAL_UNITS } from './medical-data';
 import type { NumberContext } from './numbers';
+import { editDistance, soundKey } from './sound';
 import { THAI_DEPENDENT, THAI_LEADING, esc } from './words';
 
 const THAI = /[ก-๛]/;
@@ -94,6 +97,135 @@ export function compileTerms(list: readonly (readonly [string, string])[]): (s: 
 
 /** Part 1: the pack's replacement list (medical-data.ts). */
 export const medicalTerms = compileTerms(MEDICAL_TERMS);
+
+// ---------------------------------------------------------------------------------------------------------------
+// near spellings
+
+/** Keys shorter than this never match by sound: too many everyday words sound like a short term. */
+export const MIN_KEY = 5;
+/** How far a key may be from a term's key: none below 6 letters, 1 from 6, 2 from 10. */
+export const reach = (n: number) => (n >= 10 ? 2 : n >= 6 ? 1 : 0);
+/** A span tried for a near match is at most this many of the word breaker's pieces. */
+const MAX_PIECES = 8;
+
+/**
+ * The terms near matching may write: drugs and clinical words, written in lowercase. Abbreviations (CBC, BP) are left
+ * to the exact list: two or three letters said in Thai sound like too many other things.
+ */
+const isWordTerm = (written: string) => /[a-z]/.test(written) && written === written.toLowerCase();
+const THAI_WORD = /^[ก-๛]+$/;
+const DEPENDENT = new RegExp(`[${THAI_DEPENDENT}]`);
+const LEADS = new RegExp(`[${THAI_LEADING}]`);
+/** a letter, digit or Thai vowel: the written term needs a space next to it */
+const isLetter = (c: string | undefined) => !!c && /[\p{L}\p{N}\p{M}]/u.test(c);
+
+interface Near { start: number; end: number; written: string; dist: number; gap: number }
+
+/**
+ * A near-spelling matcher for a list of [find, written] pairs, never changing a word of `everyday`. Exported for
+ * scripts/medical/, which tries other lists. Each run of Thai letters is cut into pieces by the browser's word breaker;
+ * every span of whole pieces whose sound-alike key is a term's key, or within reach of it, is a candidate; the closest
+ * candidates win, then those closest in length, and no two overlap.
+ */
+export function compileNear(list: readonly (readonly [string, string])[], everyday: Iterable<string> = []): (s: string) => string {
+  const byKey = new Map<string, string | null>(); // null: two terms share the key, so it says nothing
+  let longest = 0;
+  for (const [find, written] of list) {
+    if (!THAI_WORD.test(find) || !isWordTerm(written)) continue;
+    const k = soundKey(find);
+    if (k.length < MIN_KEY) continue;
+    const had = byKey.get(k);
+    byKey.set(k, had === undefined || had === written ? written : null);
+    longest = Math.max(longest, find.length);
+  }
+  for (const [k, w] of byKey) if (w === null) byKey.delete(k);
+  if (!byKey.size) return (s) => s;
+  const skip = new Set(everyday);
+  // the keys by their first letter and length: a near match starts with the same sound and is about as long
+  const buckets = new Map<string, string[][]>();
+  for (const k of byKey.keys()) {
+    const byLength = buckets.get(k[0]) ?? buckets.set(k[0], []).get(k[0])!;
+    (byLength[k.length] ??= []).push(k);
+  }
+  const best = (span: string): { written: string; dist: number; gap: number } | undefined => {
+    const k = soundKey(span);
+    if (k.length < MIN_KEY) return undefined;
+    const exact = byKey.get(k);
+    if (exact) return { written: exact, dist: 0, gap: 0 };
+    const r = reach(k.length), byLength = buckets.get(k[0]);
+    if (!r || !byLength) return undefined;
+    let found: { written: string; dist: number; gap: number } | undefined;
+    for (let gap = 0; gap <= r; gap++) {
+      for (const n of gap ? [k.length - gap, k.length + gap] : [k.length]) {
+        for (const tk of byLength[n] ?? []) {
+          // within reach of both: a short key is never more than one letter off
+          const max = reach(Math.min(k.length, tk.length));
+          if (!max) continue;
+          const dist = editDistance(k, tk, found ? Math.min(max, found.dist) : max);
+          if (dist <= max && (!found || dist < found.dist)) found = { written: byKey.get(tk)!, dist, gap };
+        }
+      }
+    }
+    return found;
+  };
+  const seg = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+  return (s) => {
+    if (!seg || !/[ก-๛]/.test(s)) return s;
+    const hits: Near[] = [];
+    const keep: [number, number][] = [];
+    for (const run of s.matchAll(/[ก-๛]+/g)) {
+      const at = run.index!, text = run[0];
+      const edges = [...seg.segment(text)].map((p) => p.index).concat(text.length);
+      // The word breaker does not know the term, so it may glue the term's last letters to the next word
+      // ("เมดฟอมินวันละ" -> "...|อมิ|นวัน|ละ"). A span may also end inside a piece, where the rest of the piece is a
+      // word on its own ("น|วัน") and the glued part is a letter or two.
+      const endsAt = new Map<number, number[]>();
+      const ends = (j: number): number[] => {
+        let out = endsAt.get(j);
+        if (out) return out;
+        out = [edges[j]];
+        endsAt.set(j, out);
+        const piece = text.slice(edges[j - 1], edges[j]);
+        for (let k = 1; k <= 2 && k < piece.length - 1; k++) {
+          const rest = piece.slice(k);
+          if (DEPENDENT.test(rest[0]) || LEADS.test(piece[k - 1])) continue;
+          if ([...seg.segment(rest)].length === 1) out.push(edges[j - 1] + k);
+        }
+        return out;
+      };
+      for (let i = 0; i < edges.length - 1; i++) {
+        for (let j = i + 1; j < edges.length && j - i <= MAX_PIECES; j++) {
+          // an everyday word here: nothing inside it changes
+          if (skip.has(text.slice(edges[i], edges[j]))) keep.push([at + edges[i], at + edges[j]]);
+          if (edges[j] - edges[i] > longest + 4) continue;
+          for (const end of ends(j)) {
+            if (end <= edges[i]) continue;
+            // one piece of the word breaker is a word of its Thai dictionary ("เสพติด"): a misheard term is not, it
+            // comes out in pieces ("พารา|เซต|ตา|มอน")
+            if (j === i + 1 && end === edges[j]) continue;
+            const span = text.slice(edges[i], end);
+            if (skip.has(span)) continue;
+            const b = best(span);
+            if (b) hits.push({ start: at + edges[i], end: at + end, ...b });
+          }
+        }
+      }
+    }
+    const free = (h: Near) => !keep.some(([a, b]) => h.start < b && a < h.end);
+    if (!hits.length) return s;
+    hits.sort((a, b) => a.dist - b.dist || a.gap - b.gap || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
+    const chosen: Near[] = [];
+    for (const h of hits) if (free(h) && !chosen.some((c) => h.start < c.end && c.start < h.end)) chosen.push(h);
+    chosen.sort((a, b) => b.start - a.start);
+    for (const c of chosen) {
+      s = s.slice(0, c.start) + (isLetter(s[c.start - 1]) ? ' ' : '') + c.written + (isLetter(s[c.end]) ? ' ' : '') + s.slice(c.end);
+    }
+    return s;
+  };
+}
+
+/** Part 1b: near spellings of the list's drugs and clinical words, never changing an everyday word. */
+export const medicalNear = compileNear(MEDICAL_TERMS, MEDICAL_EVERYDAY);
 
 /** Thai words before a lone number word that make it a number in a dose ("ครั้งละสองเม็ด", "ทุกหกชั่วโมง"). */
 const DOSE_BEFORE = ['ครั้งละ', 'วันละ', 'ทุก', 'ขนาด'];

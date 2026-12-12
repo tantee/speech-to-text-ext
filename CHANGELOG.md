@@ -2,6 +2,21 @@
 
 All notable changes to Phut. Versions follow `version` in `package.json`; a release is the tag `vX.Y.Z`.
 
+## 0.4.0
+
+### Added
+
+- **Medical terms: near spellings.** The medical pack also replaces a Thai spelling that sounds like a drug or
+  clinical word of its list, or nearly so: พาราเซตตามอน → paracetamol, อะมอกซิซิลิน → amoxicillin, ออมิพราโซล →
+  omeprazole, เมดฟอมิน → metformin. Spellings are compared by a Thai sound-alike key (tone marks and silent letters
+  dropped, short and long vowels and letters that sound alike merged, final consonants by their sound), one letter
+  off allowed for long terms and two for very long ones; never for abbreviations, and never on an everyday Thai word
+  (from the Thai National Corpus word list and a Thai dictionary, PyThaiNLP, CC0) or a word of the browser's Thai
+  dictionary. On by default with the pack; **Settings → Cleanup → Rule
+  packs → Also near spellings…** turns it off. On the pack's test clips, terms right with a pack built from the other
+  speed: 46.4% → 58.5% (drugs 57.8% → 86.2%); example sentences exactly right: 35 → 55 of 134; everyday text changed:
+  still none ([docs/medical-terms.md](docs/medical-terms.md#near-spellings)).
+
 ## 0.3.1
 
 ### Fixed

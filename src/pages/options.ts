@@ -47,15 +47,22 @@ function renderTry() {
 }
 
 function renderRules() {
+  const boxes = new Map<string, HTMLInputElement>();
+  // a rule under another (near spellings under the medical pack) is indented, and greyed out while that one is off
+  const sync = () => {
+    for (const r of RULES) if (r.under) boxes.get(r.id)!.disabled = !cleanup.rules[r.under];
+  };
   const row = (r: (typeof RULES)[number]) => {
-    const label = document.createElement('label'); label.className = 'row';
+    const label = document.createElement('label'); label.className = r.under ? 'row sub' : 'row';
     const box = document.createElement('input'); box.type = 'checkbox'; box.checked = cleanup.rules[r.id];
-    box.onchange = () => { cleanup.rules[r.id] = box.checked; saveSoon(); };
+    box.onchange = () => { cleanup.rules[r.id] = box.checked; sync(); saveSoon(); };
+    boxes.set(r.id, box);
     label.append(r.label, box);
     return label;
   };
   $('rules').replaceChildren(...RULES.filter((r) => !r.pack).map(row));
   $('packs').replaceChildren(...RULES.filter((r) => r.pack).map(row));
+  sync();
   const digits = $('digits') as HTMLSelectElement;
   digits.value = cleanup.digits;
   digits.onchange = () => { cleanup.digits = digits.value === 'thai' ? 'thai' : 'arabic'; saveSoon(); };

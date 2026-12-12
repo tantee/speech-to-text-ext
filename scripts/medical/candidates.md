@@ -572,3 +572,69 @@ them spellings the model wrote. These 567 were left out:
 | แอ้สมา | asthma | two Thai words or fewer |
 | ไอเลีt | ileus | two Thai words or fewer |
 | ไฮโปเtนtion | hypotension | two Thai words or fewer |
+
+## Everyday words near matching leaves alone
+
+58 words of `everyday-th.txt` sound like a term of the list. They are `MEDICAL_EVERYDAY`: near matching never
+changes them. A term's own spelling found here belongs in `NEAR_OK` in `terms.mjs` instead.
+
+| Word | Times in the corpus | Near matching alone would write |
+|---|---|---|
+| ยาเสพติด | 2038 | ยา sepsis |
+| ยาเสพย์ติด | 374 | ยา sepsis |
+| เสพย์ติด | 186 | sepsis |
+| ศาลชั้นต้น | 145 | suction ต้น |
+| ลาตินอเมริกา | 96 | ลาตินอ melena |
+| หมูสามชั้น | 51 | หมู suction |
+| ค่าขึ้นศาล | 6 | ค่า consult |
+| ออฟเซต | 6 | abscess |
+| ขึ้นโรงขึ้นศาล | 0 | ขึ้นโรง consult |
+| ขึ้นศาล | 0 | consult |
+| คอนซัลแตนท์ | 0 | consult แตนท์ |
+| คอนแทร็กฟาร์มมิ่ง | 0 | contraction มิ่ง |
+| ค่อนวัน | 0 | consult |
+| คาร์แรกเตอร์ | 0 | คาร์ lactate อร์ |
+| คาแร็กเตอร์ | 0 | คา lactate อร์ |
+| คาแรกเตอร์ | 0 | คา lactate อร์ |
+| คาแร็คเตอร์ | 0 | คา lactate อร์ |
+| ฉัตรสามชั้น | 0 | ฉัตร suction |
+| ซักค้าน | 0 | suction |
+| ซ้ำชั้น | 0 | suction |
+| เซ็กชั่น | 0 | suction |
+| เซ็กซี่สตาร์ | 0 | sepsis ตาร์ |
+| เซ็คชั่น | 0 | suction |
+| เซคชั่น | 0 | suction |
+| ไดอ็อกซิน | 0 | digoxin |
+| ไดออกซิน | 0 | digoxin |
+| ติดยาเสพติด | 0 | ติดยา sepsis |
+| ติดยาเสพติดให้โทษ | 0 | ติดยา sepsis ให้โทษ |
+| ทรานแซ็กชั่น | 0 | ทราน suction |
+| ทรานแซ็กชัน | 0 | ทราน suction |
+| ทรานแซกชั่น | 0 | ทราน suction |
+| ทรานแซกชัน | 0 | ทราน suction |
+| ทรานแซ็คชั่น | 0 | ทราน suction |
+| ทรานแซ็คชัน | 0 | ทราน suction |
+| ทรานแซคชั่น | 0 | ทราน suction |
+| ทรานแซคชัน | 0 | ทราน suction |
+| ทะแยสามชั้น | 0 | ทะแย suction |
+| ที่ประชุมใหญ่ของศาลฎีกา | 0 | ที่ประชุมใหญ่ consult ฎีกา |
+| ผู้ติดยาเสพติด | 0 | ผู้ติดยา sepsis |
+| ผู้เสพติด | 0 | ผู้ sepsis |
+| แฟคเตอริ่ง | 0 | fracture ริ่ง |
+| แฟคเตอร์ | 0 | fracture |
+| เมดินา | 0 | melena |
+| ยาเสพติดให้โทษ | 0 | ยา sepsis ให้โทษ |
+| โรสมารินัส | 0 | โรส melena ส |
+| วิซคอนซิน | 0 | วิซ consult |
+| สามชั้น | 0 | suction |
+| สารเสพติด | 0 | สาร sepsis |
+| สำนักงานคณะกรรมการการป้องกันและปราบปรามยาเสพติด | 0 | สำนักงานคณะกรรมการการป้องกันและปราบปรามยา sepsis |
+| สำนักงานคดียาเสพติด | 0 | สำนักงานคดียา sepsis |
+| สิ่งเสพติด | 0 | สิ่ง sepsis |
+| เสพติด | 0 | sepsis |
+| อาร์ทีเมีย | 0 | anemia |
+| อิเลียด | 0 | ileus |
+| เอเลียต | 0 | ileus |
+| เอสซีแอสเสท | 0 | เอสซี abscess |
+| แอดมิน | 0 | admit |
+| แอดมิสชัน | 0 | admit ชัน |

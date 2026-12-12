@@ -29,7 +29,8 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
   abbreviations and drug names said in Thai are written as a note writes them (ซีบีซี → CBC, ไฮเปอร์เทนชั่น →
   hypertension, พาราเซตามอล → paracetamol), with BP, temperature, pulse and dose formats (บีพีหนึ่งร้อยยี่สิบทับแปดสิบ
   → BP 120/80, อุณหภูมิสามสิบแปดจุดห้าองศา → T 38.5 °C, ห้าร้อยมิลลิกรัม → 500 mg). Built from what the speech model
-  really writes for a few hundred terms. See [docs/medical-terms.md](docs/medical-terms.md).
+  really writes for a few hundred terms, and near spellings of drug names by how they sound (พาราเซตตามอน →
+  paracetamol). See [docs/medical-terms.md](docs/medical-terms.md).
 - Where it cannot type (chrome:// pages, the Web Store, the PDF viewer, fields in frames from another site), the text
   is copied so you can paste it.
 
