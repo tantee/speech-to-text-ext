@@ -16,7 +16,16 @@ sites. Load the unpacked build (README), allow the microphone on the setup tab, 
 - [ ] Toolbar button → **Start dictation**: the popup closes and dictation goes to the field that had focus.
 - [ ] **Esc** while speaking drops the phrase; the bubble says so.
 - [ ] "scratch that" / "ลบวลีล่าสุด" removes the last phrase; after you type something yourself, it refuses.
-- [ ] Click into another field while dictating: the next phrase is copied, not typed into the new field.
+- [ ] Click into another field while dictating (input, textarea, contenteditable, and back): the next phrase goes into
+      the field you clicked, none of it into the old one, and the bubble moves with you.
+- [ ] Gmail compose: dictate into the body, click the subject line, keep talking: the phrase lands in the subject.
+- [ ] Switch to another tab while dictating and click a field: in a tab you dictated in before, the text follows. In a
+      new tab, dictation stops: the phrase you finished lands in the old field, nothing is copied, the badge clears and
+      the microphone indicator goes off. Press the shortcut in the new field: a new session starts there.
+- [ ] Click into a frame from another site (an embedded editor or form) while dictating: dictation stops the same way
+      and the focus stays in the frame.
+- [ ] Click outside any field (page background, address bar) while dictating: the phrase is copied, not typed into
+      the field you left.
 - [ ] chrome://extensions and chromewebstore.google.com: the badge shows "!" and the popup says it cannot type there.
 - [ ] Mic blocked (site settings of the extension): starting opens the setup page with a clear message.
 - [ ] Leave it idle 5 minutes after stopping: Chrome's Task Manager no longer lists the Phut offscreen page.

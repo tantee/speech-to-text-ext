@@ -31,6 +31,19 @@ export function editableOf(el: Element | null): Field | null {
   return null;
 }
 
+/**
+ * Where dictated text goes now: the editable element that has focus in this document, looked up at the moment a phrase
+ * is typed (never a field remembered from earlier), through open shadow roots. `sensitive` marks a password or code
+ * field, which gets nothing. A document without focus (focus is in another frame, tab or window) has no target, except
+ * the Google Docs text-event frame, whose focus cannot be read reliably.
+ */
+export function focusTarget(doc: Document = document): { field: Field | null; sensitive: boolean } {
+  if (!doc.hasFocus() && !inDocsEventFrame(doc)) return { field: null, sensitive: false };
+  const el = deepActive(doc);
+  if (isSensitive(el)) return { field: null, sensitive: true };
+  return { field: editableOf(el), sensitive: false };
+}
+
 /** document.execCommand, false when it is missing, unsupported or throws */
 function exec(doc: Document, cmd: string, value?: string): boolean {
   try { return typeof doc.execCommand === 'function' && doc.execCommand(cmd, false, value); } catch { return false; }

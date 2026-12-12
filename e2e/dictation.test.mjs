@@ -1,6 +1,7 @@
 // End-to-end: the built extension (PHUT_E2E=1 pnpm build) types Thai speech from a fake microphone into fields.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { launch, root, serve } from './harness.mjs';
 
@@ -119,4 +120,145 @@ test('stopping mid-phrase types the rest of the phrase instead of copying it', a
   assert.ok(after.length > first.length + 2, `the phrase in progress was not typed: ${JSON.stringify(after)}`);
   assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
   await page.close();
+});
+
+/** Wait until `read()` returns text other than `from`; returns it. */
+async function changed(page, read, from = '', ms = 30_000) {
+  const deadline = Date.now() + ms;
+  let text = await read();
+  while (Date.now() < deadline && text === from) { await page.waitForTimeout(100); text = await read(); }
+  return text;
+}
+
+test('follows the focus to another field: the next phrase goes there, not into the old field', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'page.html');
+  await page.click('#ta');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const ta = () => page.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(page, ta), '', 'nothing typed into the first field');
+  await page.click('#ce');
+  const left = await ta(); // a phrase typed before the click is fine; none may land after it
+  const ce = () => page.$eval('#ce', (el) => el.textContent);
+  assert.notEqual(await changed(page, ce), '', 'the next phrase did not follow the focus');
+  await page.click('#in');
+  const inp = () => page.$eval('#in', (el) => el.value);
+  assert.notEqual(await changed(page, inp), '', 'the next phrase did not follow the focus to the input');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await page.waitForTimeout(500);
+  assert.equal(await ta(), left, 'text went on into the field that no longer had focus');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '', 'some text was copied instead of typed');
+  await page.close();
+});
+
+test('follows the focus into a frame', async () => {
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'frames.html');
+  const frame = page.frame({ url: /page\.html$/ });
+  await frame.waitForSelector('#ta');
+  await page.click('#top');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const top = () => page.$eval('#top', (el) => el.value);
+  assert.notEqual(await changed(page, top), '', 'nothing typed into the top frame');
+  await frame.click('#ta');
+  const left = await top();
+  const inner = () => frame.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(page, inner), '', 'the next phrase did not follow the focus into the frame');
+  await page.click('#top');
+  const back = await top();
+  assert.equal(back, left, 'text went into the top frame while the frame had focus');
+  assert.notEqual(await changed(page, top, back), back, 'the next phrase did not follow the focus back to the top frame');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await page.waitForTimeout(500);
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await page.close();
+});
+
+test('follows the focus to another tab', async () => {
+  const a = await app.context.newPage();
+  await a.goto(server.url + 'page.html');
+  await a.click('#ta');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const ta = () => a.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(a, ta), '', 'nothing typed into the first tab');
+  const b = await app.context.newPage();
+  await b.goto(server.url + 'page.html');
+  await b.bringToFront();
+  await b.click('#in');
+  const left = await ta();
+  const inp = () => b.$eval('#in', (el) => el.value);
+  assert.notEqual(await changed(b, inp), '', 'the next phrase did not follow the focus to the other tab');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await b.waitForTimeout(500);
+  assert.equal(await ta(), left, 'text went on into the tab that was left');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await a.close(); await b.close();
+});
+
+test('stops cleanly when the focus goes to a tab Phut may not type in; the shortcut there starts afresh', async () => {
+  const a = await app.context.newPage();
+  await a.goto(server.url + 'page.html');
+  await a.click('#ta');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const ta = () => a.$eval('#ta', (el) => el.value);
+  assert.notEqual(await changed(a, ta), '', 'nothing typed into the first tab');
+  // a data: page: Phut has no access to it, as with a tab it was never started in
+  const c = await app.context.newPage();
+  await c.goto('data:text/html,<textarea id="x"></textarea>');
+  await c.bringToFront();
+  await c.click('#x');
+  let off = false;
+  for (let i = 0; i < 40 && !off; i++) {
+    await c.waitForTimeout(250);
+    off = !(await app.sw.evaluate(() => globalThis.phut.micOpen())) && (await app.sw.evaluate(() => chrome.action.getBadgeText({}))) === '';
+  }
+  assert.ok(off, 'dictation did not stop after the focus went to a tab Phut cannot type in');
+  assert.equal(await c.$eval('#x', (el) => el.value), '');
+  const left = await ta();
+  await c.waitForTimeout(3000);
+  assert.equal(await ta(), left, 'text was typed after dictation stopped');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '', 'text was copied instead of stopping cleanly');
+  // the shortcut in another tab starts a new session in its focused field
+  const b = await app.context.newPage();
+  await b.goto(server.url + 'page.html');
+  await b.bringToFront();
+  await b.click('#in');
+  const bId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.shortcut(id), bId);
+  const inp = () => b.$eval('#in', (el) => el.value);
+  assert.notEqual(await changed(b, inp), '', 'the shortcut did not start dictation in the new tab');
+  await app.sw.evaluate(() => globalThis.phut.stop());
+  await b.waitForTimeout(500);
+  assert.equal(await ta(), left);
+  await a.close(); await b.close(); await c.close();
+});
+
+test('stops cleanly when the focus goes into a frame Phut may not type in, and leaves the focus there', async () => {
+  // [::1] is not among the hosts the test build may access (localhost, 127.0.0.1)
+  const foreign = createServer((_q, res) => res.writeHead(200, { 'content-type': 'text/html' }).end('<textarea id="x"></textarea>'));
+  await new Promise((resolve) => foreign.listen(0, '::1', resolve));
+  const page = await app.context.newPage();
+  await page.goto(server.url + 'frames-opaque.html?frame=' + encodeURIComponent(`http://[::1]:${foreign.address().port}/`));
+  await page.waitForFunction(() => document.getElementById('f').src.includes('[::1]'));
+  const frame = await (await page.$('#f')).contentFrame();
+  await frame.waitForSelector('#x');
+  await page.click('#top');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  const top = () => page.$eval('#top', (el) => el.value);
+  assert.notEqual(await changed(page, top), '', 'nothing typed into the top frame');
+  await frame.click('#x');
+  let off = false;
+  for (let i = 0; i < 40 && !off; i++) {
+    await page.waitForTimeout(250);
+    off = !(await app.sw.evaluate(() => globalThis.phut.micOpen())) && (await app.sw.evaluate(() => chrome.action.getBadgeText({}))) === '';
+  }
+  assert.ok(off, 'dictation did not stop after the focus went into the frame');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'f', 'the focus was taken back from the frame');
+  assert.equal(await frame.$eval('#x', (el) => el.value), '');
+  await page.close(); foreign.close();
 });
