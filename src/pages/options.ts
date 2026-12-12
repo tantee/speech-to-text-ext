@@ -47,14 +47,15 @@ function renderTry() {
 }
 
 function renderRules() {
-  const box = $('rules');
-  box.replaceChildren(...RULES.map((r) => {
+  const row = (r: (typeof RULES)[number]) => {
     const label = document.createElement('label'); label.className = 'row';
     const box = document.createElement('input'); box.type = 'checkbox'; box.checked = cleanup.rules[r.id];
     box.onchange = () => { cleanup.rules[r.id] = box.checked; saveSoon(); };
     label.append(r.label, box);
     return label;
-  }));
+  };
+  $('rules').replaceChildren(...RULES.filter((r) => !r.pack).map(row));
+  $('packs').replaceChildren(...RULES.filter((r) => r.pack).map(row));
   const digits = $('digits') as HTMLSelectElement;
   digits.value = cleanup.digits;
   digits.onchange = () => { cleanup.digits = digits.value === 'thai' ? 'thai' : 'arabic'; saveSoon(); };

@@ -35,5 +35,8 @@ sites. Load the unpacked build (README), allow the microphone on the setup tab, 
       follows it.
 - [ ] Cleanup: add a replacement, export it, remove it, import the file: it is back. Signed in to Chrome on two
       computers, it appears on the other.
+- [ ] Medical terms: with the pack off, say “ส่งซีบีซี บีพีหนึ่งร้อยยี่สิบทับแปดสิบ”: no CBC or 120/80. Turn on
+      Settings → Cleanup → Rule packs → Medical terms: the same words type “ส่ง CBC BP 120/80”; “พาราเซตามอล
+      ห้าร้อยมิลลิกรัม” types “paracetamol 500 mg”.
 - [ ] About page: Paxa credit, CHANGES.md, NOTICE and LICENSE open.
 - [ ] Windows and macOS, light and dark mode: the bubble is readable.
