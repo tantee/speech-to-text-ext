@@ -2,11 +2,13 @@
 // list what was left out and why in scripts/medical/candidates.md.
 //   node scripts/medical/build.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
+import { everydayGuard } from './everyday.mjs';
 import { mine } from './mine.mjs';
 
 const here = (f) => new URL(f, import.meta.url).pathname;
 const heard = JSON.parse(readFileSync(here('heard.json'), 'utf8'));
 const { terms, units, rejected } = mine(heard);
+const everyday = await everydayGuard(terms);
 
 const q = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 /** one line per written form: its spellings, those the model wrote marked */
@@ -33,6 +35,14 @@ ${lines(terms).join('\n')}
 export const MEDICAL_UNITS: [string, string][] = [
 ${lines(units).join('\n')}
 ];
+
+/**
+ * Everyday Thai words (scripts/medical/everyday-th.txt) that hold a term's spelling or sound like a term: the pack
+ * never changes them, nor anything inside them.
+ */
+export const MEDICAL_EVERYDAY: string[] = [
+${everyday.map((e) => e.word).reduce((rows, w) => { const last = rows[rows.length - 1]; if (last && last.length + w.length < 110) rows[rows.length - 1] = `${last} ${q(w)},`; else rows.push(`  ${q(w)},`); return rows; }, []).join('\n')}
+];
 `;
 writeFileSync(here('../../src/shared/cleanup/medical-data.ts'), ts);
 
@@ -45,6 +55,16 @@ them spellings the model wrote. These ${rejected.length} were left out:
 | Model wrote / spelling | For | Why left out |
 |---|---|---|
 ${rejected.sort((a, b) => a.why.localeCompare(b.why) || a.find.localeCompare(b.find)).map((r) => `| ${r.find.replace(/\|/g, '\\|')} | ${r.written} | ${r.why} |`).join('\n')}
+
+## Everyday words the pack leaves alone
+
+${everyday.length} words of \`everyday-th.txt\` would be changed by the pack: a term spelled inside a longer word, or a word
+that sounds like a term. They are \`MEDICAL_EVERYDAY\`: the pack never changes them, nor anything inside them. A term's
+own spelling found here belongs in \`NEAR_OK\` in \`terms.mjs\` instead.
+
+| Word | Times in the corpus | Without this guard the pack would write |
+|---|---|---|
+${everyday.map((e) => `| ${e.word} | ${e.count} | ${e.would} |`).join('\n')}
 `;
 writeFileSync(here('candidates.md'), md);
-console.log(`${terms.length} terms, ${units.length} units (${heardN} heard), ${rejected.length} left out`);
+console.log(`${terms.length} terms, ${units.length} units (${heardN} heard), ${rejected.length} left out, ${everyday.length} everyday words guarded`);

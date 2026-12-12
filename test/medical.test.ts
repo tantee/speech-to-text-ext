@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLEANUP, cleanPhrase, phraseText, type CleanupConfig } from '../src/shared/cleanup';
-import { MEDICAL_NUMBERS, compileTerms, medicalFormat, medicalTerms } from '../src/shared/cleanup/medical';
-import { MEDICAL_TERMS, MEDICAL_UNITS } from '../src/shared/cleanup/medical-data';
+import { MEDICAL_NUMBERS, compileNear, compileTerms, medicalFormat, medicalNear, medicalTerms } from '../src/shared/cleanup/medical';
+import { MEDICAL_EVERYDAY, MEDICAL_TERMS, MEDICAL_UNITS } from '../src/shared/cleanup/medical-data';
+import { soundKey } from '../src/shared/cleanup/sound';
+import { GUARD } from '../scripts/medical/terms.mjs';
 import { thaiNumbers } from '../src/shared/cleanup/numbers';
 import { punctuation } from '../src/shared/cleanup/rules';
 import { normalizeCleanup } from '../src/shared/cleanup/storage';
@@ -143,6 +145,90 @@ describe('medical pack: words that must not change', () => {
   });
 });
 
+describe('medical pack: near spellings', () => {
+  const exactOnly: CleanupConfig = { ...on, rules: { ...on.rules, medicalNear: false } };
+
+  it('is on by default with the pack, and can be turned off', () => {
+    expect(DEFAULT_CLEANUP.rules.medicalNear).toBe(true);
+    expect(normalizeCleanup({ rules: { medical: true } }).rules.medicalNear).toBe(true);
+    expect(normalizeCleanup({ rules: { medical: true, medicalNear: false } }).rules.medicalNear).toBe(false);
+    expect(note('พาราเซตตามอน', exactOnly)).toBe('พาราเซตตามอน');
+    // and does nothing without the pack
+    expect(note('พาราเซตตามอน', { ...DEFAULT_CLEANUP, rules: { ...DEFAULT_CLEANUP.rules, medicalNear: true } })).toBe('พาราเซตตามอน');
+  });
+
+  it.each([
+    ['พาราเซตามอล', 'paracetamol'],
+    ['พาราเซตามอน', 'paracetamol'],
+    ['พาราเซตตามอน', 'paracetamol'],
+    ['พาราเซ็ตตามอล', 'paracetamol'],
+    ['อะม็อกซีซิลลิน', 'amoxicillin'],
+    ['อะมอกซิซิลิน', 'amoxicillin'],
+    ['อะม็อกซิซิลลิน', 'amoxicillin'],
+    ['ออมิพราโซล', 'omeprazole'],
+    ['โอเมปราโซล', 'omeprazole'],
+    ['เมทฟอร์มิน', 'metformin'],
+    ['เมดฟอมิน', 'metformin'],
+    ['เมตฟอมิน', 'metformin'],
+    ['เซลลลูไลติด', 'cellulitis'],
+    ['แอมโลดิมีน', 'amlodipine'],
+    ['มอฟิน', 'morphine'],
+  ])('%s → %s', (said, written) => {
+    expect(note(said)).toBe(written);
+    expect(note(`ให้${said}ห้าร้อยมิลลิกรัมวันละสองครั้ง`)).toBe(`ให้ ${written} 500 mg วันละ 2 ครั้ง`);
+  });
+
+  it('finds the end of a term the word breaker glued to the next word', () => {
+    expect(note('กินยาเมดฟอมินวันละสองครั้ง')).toBe('กินยา metformin วันละ 2 ครั้ง');
+  });
+
+  it('gives short and long vowels, tone marks, silent letters and doubled letters the same key', () => {
+    expect(soundKey('พาราเซตตามอน')).toBe(soundKey('พาราเซตามอล'));
+    expect(soundKey('อะมอกซิซิลิน')).toBe(soundKey('อะม็อกซีซิลลิน'));
+    expect(soundKey('เมดฟอมิน')).toBe(soundKey('เมทฟอร์มิน'));
+    expect(soundKey('hello')).toBe('');
+  });
+
+  it('leaves abbreviations and short words to the exact list', () => {
+    const near = compileNear([['ซีบีซี', 'CBC'], ['ฟีเวอร์', 'fever'], ['พาราเซตามอล', 'paracetamol']]);
+    expect(near('ซีบีชี')).toBe('ซีบีชี'); // an abbreviation: never by sound
+    expect(near('ฟีเวอน')).toBe('ฟีเวอน'); // too short to be one sound off
+    expect(near('พาราเซตามอน')).toBe('paracetamol');
+    expect(near('ตาราเซตามอน')).toBe('ตาราเซตามอน'); // a near match starts with the same sound
+  });
+
+  it('never changes an everyday word, nor anything inside one', () => {
+    expect(MEDICAL_EVERYDAY.length).toBeGreaterThan(0);
+    for (const w of MEDICAL_EVERYDAY) expect(medicalNear(w)).toBe(w);
+    // an everyday word of the list, in pieces: nothing inside it changes
+    expect(compileNear(MEDICAL_TERMS)('ศาลชั้นต้น')).toBe('suction ต้น');
+    expect(medicalNear('ศาลชั้นต้น')).toBe('ศาลชั้นต้น');
+    // a word of the browser's Thai dictionary, not in the list: one piece, so never a misheard term
+    expect(medicalNear('ผู้ป่วยเสพติดสุรา')).toBe('ผู้ป่วยเสพติดสุรา');
+  });
+
+  it.each([
+    ['เอสซีแอสเสท', 'SC'], // เอสซี (SC) starts a longer word
+    ['เอสซีปาร์ค', 'SC'],
+    ['นั่งบีทีเอสไปทำงาน', 'BT'],
+    ['ดื่มนมยูเอชที', 'U/A'],
+    ['กู้เงินไอเอ็มเอฟ', 'IM'],
+    ['ทาไอโอดินที่แผล', 'I/O'],
+    ['ชั้นไอโอโนสเฟียร์', 'I/O'],
+  ])('matches a longer everyday word as a whole before a term inside it: %s', (s, term) => {
+    expect(note(s)).not.toContain(term);
+    expect(note(s)).toBe(note(s, DEFAULT_CLEANUP));
+  });
+
+  it('still replaces the term on its own and next to other words', () => {
+    expect(note('ฉีดเอสซี')).toBe('ฉีด SC');
+    expect(note('ฉีดยาเอสซีวันละครั้ง')).toBe('ฉีดยา SC วันละครั้ง');
+    expect(note('ซีทีสแกน')).toBe('CT สแกน'); // a medical word made with a term (NEAR_OK)
+  });
+
+  it.each(GUARD as string[])('leaves everyday text alone: %s', (s: string) => expect(cleanPhrase(s, on)).toBe(cleanPhrase(s, DEFAULT_CLEANUP)));
+});
+
 describe('medical pack: data and helpers', () => {
   it('has a few hundred replacements, none empty, no spelling for two terms', () => {
     expect(MEDICAL_TERMS.length).toBeGreaterThan(300);
@@ -178,7 +264,7 @@ describe('medical pack: data and helpers', () => {
   it('is fast enough for every phrase', () => {
     // About 0.15 ms a phrase on a laptop. The budget is loose because shared CI runners are slow and noisy: this
     // catches a pack that became many times slower (a regular expression that backtracks), not a few percent.
-    const raw = 'ส่งซีบีซี บียูเอ็น ครีเอตินีน พาราเซตามอลห้าร้อยมิลลิกรัม บีพีหนึ่งร้อยยี่สิบทับแปดสิบ อุณหภูมิสามสิบแปดจุดห้าองศา';
+    const raw = 'ส่งซีบีซี บียูเอ็น ครีเอตินีน พาราเซตตามอนห้าร้อยมิลลิกรัม บีพีหนึ่งร้อยยี่สิบทับแปดสิบ อุณหภูมิสามสิบแปดจุดห้าองศา ผู้ป่วยมีอาการเซลลลูไลติดที่ขาขวาให้เมดฟอมินวันละสองครั้ง';
     for (let i = 0; i < 50; i++) cleanPhrase(raw, on); // warm up: compile the regular expressions, let the JIT settle
     const runs: number[] = [];
     for (let r = 0; r < 15; r++) {
@@ -188,5 +274,6 @@ describe('medical pack: data and helpers', () => {
     }
     const median = runs.sort((a, b) => a - b)[Math.floor(runs.length / 2)];
     expect(median).toBeLessThan(20);
+    expect(cleanPhrase(raw, on)).toContain('paracetamol');
   });
 });

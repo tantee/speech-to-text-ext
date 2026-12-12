@@ -13,6 +13,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: .6; cursor: default; }
 kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; background: var(--soft); }
 label.row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+label.row.sub { padding-left: 24px; }
+label.row:has(input:disabled) { opacity: 0.55; }
 input[type=number] { width: 90px; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
 table { border-collapse: collapse; width: 100%; }
 td, th { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }

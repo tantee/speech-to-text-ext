@@ -15,14 +15,14 @@ before(async () => {
 });
 after(async () => { await app?.close(); server?.close(); });
 
-async function dictateInto(selector, want = /เรื่องยาก/, ctx = app) {
+async function dictateInto(selector, want = /เรื่องยาก/, ctx = app, ms = 45_000) {
   const page = await ctx.context.newPage();
   await page.goto(server.url + 'page.html');
   await page.click(selector);
   const tabId = await ctx.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
   await ctx.sw.evaluate((id) => globalThis.phut.start(id), tabId);
   const read = () => page.$eval(selector, (el) => ('value' in el ? el.value : el.textContent));
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + ms;
   let text = '';
   while (Date.now() < deadline && !want.test(text)) { await page.waitForTimeout(250); text = await read(); }
   await ctx.sw.evaluate(() => globalThis.phut.stop());
@@ -52,10 +52,17 @@ test('types into a contenteditable', async () => {
 test('puts spaces between Thai and English words', async () => {
   const other = await launch({ micWav: join(fixtures, 'mixed.wav') });
   try {
-    const { text } = await dictateInto('#ta', /substance/, other);
-    // capital at the start of the field, one space before Thai; the spelling of the first word varies with where the
-    // looping fake microphone starts in the clip (CI once heard "Susstainability")
-    assert.match(text, /^Sus+tainability in substance จะ/);
+    // Chrome loops the clip from wherever it is when dictation starts, so the first phrase may be cut or heard from a
+    // different point of the audio, and the model spells it differently (CI heard "Susstainability", and once
+    // "substance ะทำให้" without the จ of จะ). The second phrase with "substance" is always a whole loop, after the
+    // silence at the end of the clip: wait for it (a loop is about 19 s).
+    const { text } = await dictateInto('#ta', /substance[\s\S]*substance\s*[ก-๛]/, other, 90_000);
+    const whole = text.slice(text.indexOf('substance') + 1);
+    // one space between English and Thai, in both directions; the model's spelling of the words is not checked
+    assert.match(whole, /sus+tainability in substance [ก-๛]/i, text);
+    assert.doesNotMatch(text, /[A-Za-z][ก-๛]|[ก-๛][A-Za-z]/, text);
+    // a capital at the start of the field when it starts with English (a cut first phrase may start with Thai)
+    assert.doesNotMatch(text, /^[a-z]/, text);
   } finally { await other.close(); }
 });
 

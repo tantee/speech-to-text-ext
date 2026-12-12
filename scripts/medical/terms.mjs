@@ -254,6 +254,20 @@ export const ENGLISH_OK = ['bun', 'bid', 'tid', 'po', 'od', 'ast', 'alt', 'alp',
  * Made-up everyday text with words close to the pack's spellings. The pack must not change any of it; evaluate.mjs
  * reports any that it does, and test/medical.test.ts checks the same kind of text.
  */
+/**
+ * Words of the everyday word list (everyday-th.txt) that the pack may still change: spellings of a term, which the
+ * corpus and the dictionary hold because they have medical words, and medical words made with a term (ซีทีสแกน).
+ * Every other word of that list that the pack would change, by its exact list or by near matching, is never changed
+ * (candidates.md lists them: แอดมิน, ค่อนวัน, เสพติด, ไดออกซิน, เอสซีแอสเสท, บีทีเอส, ไอโอดิน…).
+ */
+export const NEAR_OK = [
+  'เพร็ดนิโซโลน', 'อะดรีนาลิน', 'อดรีนาลิน', 'สโตร๊ค', 'ครีอะตินีน', 'ซาลบูทานอล', 'ซิโปรฟลอกซาซิน', 'เซฟทริอะโซน',
+  'ทิโอฟิลีน', 'ไนเฟดิพีน', 'บิซาโคดิล', 'บิสาโคดิล', 'เพนนิซซิลลิน', 'เพนนิซิลิน', 'เพนิซิลิน', 'เพนิซิลลินจี',
+  'ฟิไนโตอิน', 'เมโทรไนดาโซล', 'เมลิออยโดซีส', 'เล็ปโตสไปโรซิส', 'เลปโตสไปโรซีส', 'แล็กตูโลส', 'อ็อกซิโทซิน',
+  'อะโทรพีน', 'อะบูมิน', 'แอลบูมิน', 'อะม็อกซี่ซิลีน', 'อัลเลอจี', 'อินสุลิน', 'อิพิเนฟริน', 'โอเซลตามิเวียร์',
+  'โอมีพราโซล', 'ไอบูโปรเฟน', 'ไฮโดรคอรติโซน', 'ซีทีสแกน', 'โมบายไอซียู',
+];
+
 export const GUARD = [
   'ทาไอโอดีนที่แผลวันละครั้ง', 'ใส่เพลทดามกระดูกไว้', 'เปิดแอร์ให้เย็นหน่อย', 'ซื้อคอมพิวเตอร์ใหม่', 'ตกใจจนช็อก',
   'ไปตัดทรงผมมา', 'กินฟาสต์ฟู้ดบ่อย', 'ใส่แมสทุกครั้งที่ออกจากบ้าน', 'อุณหภูมิห้องวันนี้ร้อนมาก', 'งอเข่าได้เก้าสิบองศา',
@@ -263,6 +277,13 @@ export const GUARD = [
   'เดินออกกำลังกายตอนเย็น', 'โอเคครับ', 'เอาไว้ก่อน', 'please send the report by Friday', 'we need more time',
   'the patient is stable', 'mom is at home', 'open the map', 'the cat sat on the pad', 'it is an old age problem',
   'พักผ่อนให้เพียงพอ', 'ดื่มน้ำอุ่น', 'ไปเที่ยวทะเลมา', 'ทำงานล่วงเวลา',
+  // everyday words that sound close to a drug or clinical word, for near matching (0.4)
+  'กินวิตามินซีทุกวัน', 'ยาเสพติดเป็นภัยต่อสังคม', 'ซื้อหมูสามชั้นมาทำกับข้าว', 'ศาลชั้นต้นตัดสินแล้ว',
+  'เปิดคอนโซลเล่นเกม', 'ช่วงนี้เธอดูซูบซีดลง', 'บินไปลาตินอเมริกา', 'ใช้แสงเลเซอร์ตัด', 'ซูเปอร์มาร์เก็ตใกล้บ้าน',
+  'ขี่มอเตอร์ไซค์ไปทำงาน', 'ไปดูเพนกวินที่สวนสัตว์', 'ลูกชอบไดโนเสาร์', 'เซฟไฟล์ไว้ก่อน', 'สระว่ายน้ำใส่คลอรีน',
+  'หม้ออะลูมิเนียมใบใหญ่', 'ด้วยเมตตากรุณา', 'บินไปลอสแองเจลิส', 'สมัครสินเชื่อบ้าน', 'เครื่องนี้มีเซนเซอร์',
+  'ไปเดินพารากอน', 'ฟังเพลงแจซ', 'เพาเวอร์แบงก์แบตหมด', 'ดูซีรีส์ฝรั่งเศส', 'แม่ซื้อแอปเปิ้ลมา',
+  'ผู้ป่วยเสพติดสุรามานาน', 'นั่งอยู่ในห้องคอนโซล', 'ปัจจัยเสี่ยงคือแฟกเตอร์นี้',
 ];
 
 /**

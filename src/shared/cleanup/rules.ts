@@ -8,11 +8,11 @@
 import {
   ASR_FIXES, DOUBLES_OK, FILLER_PHRASES, FILLERS, LITERAL_DROP, LITERAL_KEEP, SPOKEN_MARKS, THAI_STUTTER, type Mark,
 } from './data';
-import { MEDICAL_NUMBERS, MEDICAL_PUNCTUATION_OFF, medicalFormat, medicalTerms } from './medical';
+import { MEDICAL_NUMBERS, MEDICAL_PUNCTUATION_OFF, medicalFormat, medicalNear, medicalTerms } from './medical';
 import { thaiNumbers, type DigitStyle, type NumberContext } from './numbers';
 import { THAI_DEPENDENT, THAI_LEADING, esc, wordPattern } from './words';
 
-export type RuleId = 'asrFixes' | 'userRules' | 'fillers' | 'fillerPhrases' | 'repeats' | 'numbers' | 'punctuation' | 'spacing' | 'capitalize' | 'medical';
+export type RuleId = 'asrFixes' | 'userRules' | 'fillers' | 'fillerPhrases' | 'repeats' | 'numbers' | 'punctuation' | 'spacing' | 'capitalize' | 'medical' | 'medicalNear';
 
 /** A replacement the user added in the settings page. */
 export interface UserRule {
@@ -37,8 +37,9 @@ export interface CleanupConfig {
 /**
  * The rules with their labels and defaults for the settings page, in the order they run. A rule pack (`pack`) is a set
  * of extra rules for one kind of writing, off by default; cleanPhrase runs its parts where they belong among the rules.
+ * A rule `under` another is a part of it: it runs only when that one is on too.
  */
-export const RULES: { id: RuleId; label: string; on: boolean; pack?: boolean }[] = [
+export const RULES: { id: RuleId; label: string; on: boolean; pack?: boolean; under?: RuleId }[] = [
   { id: 'asrFixes', label: 'Fix common misrecognitions and tech words (กิตฮับ → GitHub, เจสัน → JSON)', on: true },
   { id: 'userRules', label: 'My replacements (below)', on: true },
   { id: 'fillers', label: 'Remove hesitations said on their own (เอ่อ, อืม, อ่า, uh, um)', on: true },
@@ -49,6 +50,7 @@ export const RULES: { id: RuleId; label: string; on: boolean; pack?: boolean }[]
   { id: 'spacing', label: 'Spacing: one space between Thai and English or digits, no stray spaces in Thai', on: true },
   { id: 'capitalize', label: 'Capital letter at the start of English sentences', on: true },
   { id: 'medical', label: 'Medical terms, Thai/English: ซีบีซี → CBC, พาราเซตามอล → paracetamol, บีพี 120 ทับ 80 → BP 120/80, ห้าร้อยมิลลิกรัม → 500 mg', on: false, pack: true },
+  { id: 'medicalNear', label: 'Also near spellings of drugs and clinical words (พาราเซตตามอน, เมดฟอมิน → paracetamol, metformin)', on: true, pack: true, under: 'medical' },
 ];
 
 export const DEFAULT_CLEANUP: CleanupConfig = {
@@ -229,6 +231,7 @@ export function cleanPhrase(text: string, p: Prepared | CleanupConfig): string {
   if (on.asrFixes) s = asrFixes(s);
   if (on.userRules && c.user.length) s = userRules(s, c.user, compiled);
   if (on.medical) s = medicalTerms(s);
+  if (on.medical && on.medicalNear) s = medicalNear(s);
   if (on.fillers) s = fillers(s);
   if (on.fillerPhrases) s = fillerPhrases(s);
   if (on.repeats) s = repeats(s);
