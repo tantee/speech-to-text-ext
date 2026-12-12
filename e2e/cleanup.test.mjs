@@ -15,9 +15,21 @@ before(async () => {
 });
 after(async () => { await app?.close(); server?.close(); });
 
+/** chrome.storage.sync once `ok` holds for it (the settings page saves a moment after a change) */
+async function storedWhen(ok, ms = 10_000) {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const s = await app.sw.evaluate(() => chrome.storage.sync.get(null));
+    if (ok(s) || Date.now() > deadline) return s;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
 test('the settings page saves rule switches and replacements to sync storage and shows a preview', async () => {
   const page = await app.context.newPage();
   await page.goto(`chrome-extension://${app.id}/pages/options.html`);
+  // the page loads the settings before it wires up its inputs: wait for the rule switches it then draws
+  await page.waitForSelector('#rules input[type=checkbox]');
   await page.fill('#tryIn', 'เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน');
   assert.equal(await page.textContent('#tryOut'), 'ผม ใช้ GitHub มา 35 วัน');
   await page.click('#addRule');
@@ -27,8 +39,8 @@ test('the settings page saves rule switches and replacements to sync storage and
   await page.locator('#rules input[type=checkbox]').nth(5).uncheck(); // numbers
   await page.fill('#tryIn', 'สามสิบห้าวัน');
   assert.equal(await page.textContent('#tryOut'), 'สามสิบห้า days');
-  await page.waitForTimeout(800); // saves after a short pause
-  const stored = await app.sw.evaluate(() => chrome.storage.sync.get(null));
+  // the page saves after a short pause
+  const stored = await storedWhen((s) => s.cleanup?.rules.numbers === false && s['cleanupUser.0']);
   assert.equal(stored.cleanup.rules.numbers, false);
   assert.deepEqual(JSON.parse(stored['cleanupUser.0']), [{ find: 'วัน', replace: 'days' }]);
   // a bad regular expression is marked and skipped
@@ -37,8 +49,9 @@ test('the settings page saves rule switches and replacements to sync storage and
   await bad.locator('input[type=checkbox]').nth(1).check();
   await bad.locator('input[type=text]').nth(0).fill('(');
   assert.match(await bad.locator('input[type=text]').nth(0).getAttribute('class'), /invalid/);
-  await page.waitForTimeout(800);
+  await storedWhen((s) => JSON.parse(s['cleanupUser.0'] ?? '[]').length === 2);
   await page.reload();
+  await page.waitForSelector('#rules input[type=checkbox]');
   assert.equal(await page.locator('#userRules tbody tr').count(), 2);
   assert.equal(await page.locator('#rules input[type=checkbox]').nth(5).isChecked(), false);
   // back to defaults for the next test

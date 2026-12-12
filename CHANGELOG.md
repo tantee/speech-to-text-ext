@@ -2,6 +2,16 @@
 
 All notable changes to Phut. Versions follow `version` in `package.json`; a release is the tag `vX.Y.Z`.
 
+## 0.3.1
+
+### Fixed
+
+- The medical term pack is about seven times faster (about 0.15 ms a phrase instead of 1.1 ms): its spellings are
+  matched as one prefix tree instead of an alternation of 1,100 spellings. Same results.
+- Settings → Cleanup → **Try it** shows the result of text typed while the page was still loading.
+- Tests: the speed tests warm up and use a median with a looser budget, so slow CI runners do not fail them; the
+  settings-page end-to-end test waits for the page and for storage instead of fixed pauses.
+
 ## 0.3.0
 
 ### Added

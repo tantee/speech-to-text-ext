@@ -238,10 +238,15 @@ describe('the whole pipeline', () => {
   it('is fast: well under a millisecond a phrase', () => {
     const c = { ...DEFAULT_CLEANUP, user: Array.from({ length: 50 }, (_, i) => ({ find: `word${i}`, replace: `W${i}` })) };
     const phrases = ['เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน', 'um the the build failed full stop we need a fix', 'ประชุมวันที่ห้ามกราคมสิบสี่นาฬิกาสามสิบนาที', 'ทำไมเราถึงต้องให้ความสำคัญกับเรื่อง sustainability กันอย่างเร่งด่วน'.repeat(3)];
-    const t0 = performance.now();
-    for (let i = 0; i < 1000; i++) cleanPhrase(phrases[i % phrases.length], c);
-    const per = (performance.now() - t0) / 1000;
-    expect(per).toBeLessThan(1);
+    for (let i = 0; i < 100; i++) cleanPhrase(phrases[i % phrases.length], c); // warm up
+    const runs: number[] = [];
+    for (let r = 0; r < 10; r++) {
+      const t0 = performance.now();
+      for (let i = 0; i < 100; i++) cleanPhrase(phrases[i % phrases.length], c);
+      runs.push((performance.now() - t0) / 100);
+    }
+    // the median of ten runs, so one slow moment on a shared CI runner does not fail it
+    expect(runs.sort((a, b) => a - b)[5]).toBeLessThan(1);
   });
 });
 
