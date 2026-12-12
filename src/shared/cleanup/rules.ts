@@ -8,7 +8,7 @@
 import {
   ASR_FIXES, DOUBLES_OK, FILLER_PHRASES, FILLERS, LITERAL_DROP, LITERAL_KEEP, SPOKEN_MARKS, THAI_STUTTER, type Mark,
 } from './data';
-import { MEDICAL_NUMBERS, MEDICAL_PUNCTUATION_OFF, medicalFormat, medicalNear, medicalTerms } from './medical';
+import { MEDICAL_NUMBERS, MEDICAL_PUNCTUATION_OFF, medicalFormat, medicalLetters, medicalNear, medicalTerms } from './medical';
 import { thaiNumbers, type DigitStyle, type NumberContext } from './numbers';
 import { THAI_DEPENDENT, THAI_LEADING, esc, wordPattern } from './words';
 
@@ -231,7 +231,7 @@ export function cleanPhrase(text: string, p: Prepared | CleanupConfig): string {
   if (on.asrFixes) s = asrFixes(s);
   if (on.userRules && c.user.length) s = userRules(s, c.user, compiled);
   if (on.medical) s = medicalTerms(s);
-  if (on.medical && on.medicalNear) s = medicalNear(s);
+  if (on.medical && on.medicalNear) s = medicalNear(medicalLetters(s));
   if (on.fillers) s = fillers(s);
   if (on.fillerPhrases) s = fillerPhrases(s);
   if (on.repeats) s = repeats(s);

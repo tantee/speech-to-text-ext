@@ -10,6 +10,8 @@
  */
 export const FILLERS: string[] = [
   'เอ่อ+', 'เออ+', 'อ่า+', 'อ้า+', 'อื+ม+', 'อึ+ม+', 'อึ+', 'เอิ่+ม+',
+  // a bare อ, with or without a tone mark: what the model writes for a breath, a click or noise ("อ่ อ อ่")
+  'อ[่้๊๋]?',
   'u+h+', 'u+h*m+', 'e+r+m*', 'h+m+', 'm{2,}',
 ];
 

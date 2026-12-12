@@ -32,6 +32,20 @@ test('the settings page saves rule switches and replacements to sync storage and
   await page.waitForSelector('#rules input[type=checkbox]');
   await page.fill('#tryIn', 'เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน');
   assert.equal(await page.textContent('#tryOut'), 'ผม ใช้ GitHub มา 35 วัน');
+  // a clean profile: the medical pack is off, and the preview says what it would do (0.4.0 bug report)
+  await page.fill('#tryIn', 'พาราเซตามอล  ขีบีซี');
+  assert.equal(await page.textContent('#tryOut'), 'พาราเซตามอล ขีบีซี');
+  assert.match(await page.textContent('#tryHint'), /Medical terms pack is off.*paracetamol CBC/);
+  await page.locator('#packs input[type=checkbox]').nth(0).check();
+  assert.equal(await page.textContent('#tryOut'), 'paracetamol CBC');
+  assert.equal(await page.textContent('#tryHint'), '');
+  await page.locator('#packs input[type=checkbox]').nth(0).uncheck();
+  // junk the model writes for a click or a breath: nothing would be typed
+  await page.fill('#tryIn', 'อ่ อ อ่');
+  assert.equal(await page.textContent('#tryOut'), '(nothing: only hesitations)');
+  // a voice command, as dictation runs it
+  await page.fill('#tryIn', 'ขึ้นบรรทัดใหม่');
+  assert.equal(await page.textContent('#tryOut'), '(voice command: new line)');
   await page.click('#addRule');
   const row = page.locator('#userRules tbody tr').last();
   await row.locator('input[type=text]').nth(0).fill('วัน');

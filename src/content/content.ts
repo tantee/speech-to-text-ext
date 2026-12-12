@@ -7,8 +7,9 @@
  */
 import type { ContentReply, ToContent, ToSw } from '../shared/messages';
 import { DEFAULTS, type Settings } from '../shared/settings';
-import { parseCommand, tidy } from '../shared/text';
-import { loadCleanup, phraseText, prepareConfig, type Prepared } from '../shared/cleanup';
+import { tidy } from '../shared/text';
+import { loadCleanup, prepareConfig, type Prepared } from '../shared/cleanup';
+import { dictated } from '../shared/dictated';
 import { cleanedNote, isRestoreKey, restoreOriginal } from './cleanup-undo';
 import { Bubble } from './bubble';
 import { deepActive, editableOf, focusTarget, insertText, isSensitive, removeBeforeCaret, textBefore, type Field } from './insert';
@@ -26,6 +27,15 @@ function setup(): () => void {
   let blocked = false;
   let settings: Settings = DEFAULTS;
   let cleanup: Prepared | null = null;
+  /** settings and cleanup rules read from storage; a phrase waits for them, so none is typed without its cleanup */
+  let loaded: Promise<unknown> = Promise.resolve();
+  const loadSettings = () => chrome.storage.local.get('settings').then((g) => { settings = { ...DEFAULTS, ...(g.settings ?? {}) }; }, () => {});
+  const loadRules = () => loadCleanup().then((c) => { cleanup = prepareConfig(c); }, () => { cleanup = null; });
+  // changed in the settings page during dictation: the next phrase uses the new settings
+  const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'sync' && Object.keys(changes).some((k) => k.startsWith('cleanup'))) loaded = Promise.all([loaded, loadRules()]);
+    if (area === 'local' && 'settings' in changes) loaded = Promise.all([loaded, loadSettings()]);
+  };
   /** the last phrase typed; `original` is what was heard, when the cleanup changed it */
   let last: { field: Field; text: string; original?: string } | undefined;
   let failed = false;
@@ -101,10 +111,13 @@ function setup(): () => void {
     // because the focus left for where Phut may not type, into the field it was in)
     const target = toLast ? field : focusTarget().field;
     if (target && target !== field) { field = target; bubble.place(field); }
-    const cmd = settings.voiceCommands ? parseCommand(raw) : null;
     const before = () => (target ? textBefore(target) || (last?.field === target ? last.text : '') : '');
+    await loaded;
     // cleanup rules run on the phrase whichever field it goes to
-    if (!cmd) { const p = phraseText(raw, before(), cleanup); if (p.text) await type(target, p.text, toLast, p.original); return; }
+    const d = dictated(raw, before(), cleanup, settings.voiceCommands);
+    if (d.kind === 'nothing') return;
+    if (d.kind === 'text') { await type(target, d.text, toLast, d.original); return; }
+    const cmd = d.command;
     switch (cmd.kind) {
       case 'insert': await type(target, cmd.attach ? cmd.text : tidy(cmd.text, before()), toLast); break;
       case 'newline': await type(target, '\n', toLast); break;
@@ -128,8 +141,7 @@ function setup(): () => void {
         // a password field stops a new session; one that dictation moves into only gets nothing typed (type())
         blocked = !m.resume && isSensitive(el);
         field = blocked ? null : editableOf(el);
-        void chrome.storage.local.get('settings').then((g) => { settings = { ...DEFAULTS, ...(g.settings ?? {}) }; });
-        void loadCleanup().then((c) => { cleanup = prepareConfig(c); }, () => { cleanup = null; });
+        loaded = Promise.all([loadSettings(), loadRules()]);
         listen(false); listen(true);
         bubble.show(field);
         if (m.resume) {
@@ -162,9 +174,11 @@ function setup(): () => void {
     reply({ handled: true });
   };
   chrome.runtime.onMessage.addListener(onMessage);
+  chrome.storage.onChanged.addListener(onStorage);
 
   return () => {
     chrome.runtime.onMessage.removeListener(onMessage);
+    chrome.storage.onChanged.removeListener(onStorage);
     listen(false);
     bubble.hide(0);
   };

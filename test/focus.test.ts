@@ -65,7 +65,7 @@ describe('content script', () => {
           sendMessage: (m: ToSw) => { sent.push(m); return Promise.resolve(); },
           onMessage: { addListener: (l: Listener) => { listener = l; }, removeListener: () => {} },
         },
-        storage: { local: { get: () => Promise.resolve({}) } },
+        storage: { local: { get: () => Promise.resolve({}) }, onChanged: { addListener: () => {}, removeListener: () => {} } },
       },
     });
     await import('../src/content/content');

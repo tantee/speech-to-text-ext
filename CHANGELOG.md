@@ -2,6 +2,27 @@
 
 All notable changes to Phut. Versions follow `version` in `package.json`; a release is the tag `vX.Y.Z`.
 
+## 0.4.1
+
+### Fixed
+
+- **"Try it" on the settings page showed the medical terms unchanged** (พาราเซตามอล ขีบีซี stayed as typed). The
+  medical pack is off in a new install (Settings → Cleanup → Rule packs), and the preview gave no sign of it. The
+  preview now says when a rule pack that is off would change the phrase, and what it would type with it on.
+- "Try it" runs the same function as dictation (`src/shared/dictated.ts`), with the same settings: voice commands
+  ("(voice command: new line)") and dropped hesitations show as dictation handles them.
+- Medical terms: abbreviations spelled out in other ways are found by their letter names: ขีบีซี, ซีบีซ, ซีบีซี่,
+  สีบีสี → CBC (part of **Also near spellings…**). "พาราเซตามอล ขีบีซี" with the pack on types "paracetamol CBC".
+- A phrase said in Thai no longer gets an English capital at the start of a sentence for a word the cleanup wrote:
+  "พาราเซตามอล" → "paracetamol", not "Paracetamol". A phrase said in English still starts with a capital.
+- **Silence, background noise and mouse clicks typed "อ่", "อ", "อ่ อ อ่".** A phrase now starts only after 100 ms of
+  sound above the noise gate in 10 ms frames, so a click or a tap (a frame or two) never reaches the speech model; a
+  phrase that is only hesitation sounds (อ, อ่, อ้, อืม, เอ่อ, อ่า, repeated, with or without spaces) is dropped, and
+  so is one of a letter or two heard over less than 150 ms of speech. Short real answers (ใช่, ไม่, ok, อือ, อ๋อ, เออ)
+  are kept. The hesitation rule also removes a bare อ said on its own inside a phrase.
+- Dictation picks up cleanup and settings changes made during a session, and never types a phrase before its
+  cleanup rules have loaded.
+
 ## 0.4.0
 
 ### Added

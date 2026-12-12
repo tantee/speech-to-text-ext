@@ -48,6 +48,8 @@ export interface TidyOptions {
   space?: boolean;
   /** "I" on its own and a capital at the start of an English sentence (default true) */
   capitalize?: boolean;
+  /** with `capitalize`, also a capital on the phrase's first word at the start of a sentence (default true) */
+  startCapital?: boolean;
 }
 
 /**
@@ -63,7 +65,7 @@ export function tidy(phrase: string, before: string, o: TidyOptions = {}): strin
     t = t.replace(/(^|\s)i(?=('(m|ll|ve|d))?(\s|$))/g, '$1I');
     const prev = before.replace(/[ \t\u00a0]+$/, '');
     const sentenceStart = prev === '' || /[.?!\n]$/.test(prev);
-    if (sentenceStart && LATIN.test(t[0])) t = t[0].toUpperCase() + t.slice(1);
+    if (sentenceStart && o.startCapital !== false && LATIN.test(t[0])) t = t[0].toUpperCase() + t.slice(1);
   }
   const last = before.slice(-1);
   // no space before punctuation or a new line at the start of the phrase ("comma and…" -> ", and…")

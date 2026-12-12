@@ -1,17 +1,23 @@
-import { RESTORE_KEY, RULES, compileUserRule, exportJson, loadCleanup, parseImport, phraseText, saveCleanup, type CleanupConfig, type UserRule } from '../shared/cleanup';
-import { loadSettings, saveSettings, type Settings } from '../shared/settings';
+import { RESTORE_KEY, RULES, compileUserRule, exportJson, loadCleanup, parseImport, saveCleanup, type CleanupConfig, type UserRule } from '../shared/cleanup';
+import { dictated, type Dictated } from '../shared/dictated';
+import { DEFAULTS, loadSettings, saveSettings, type Settings } from '../shared/settings';
 
 const ids = ['voiceCommands', 'pauseMs', 'idleMinutes', 'threads'] as const;
 const saved = document.getElementById('saved')!;
 
+/** the dictation settings as saved, for the "Try it" box (voice commands) */
+let settings: Settings = DEFAULTS;
+
 void (async () => {
-  const s = await loadSettings();
+  const s = settings = await loadSettings();
+  renderTry();
   for (const id of ids) {
     const el = document.getElementById(id) as HTMLInputElement;
     if (el.type === 'checkbox') el.checked = s[id] as boolean; else el.value = String(s[id]);
     el.onchange = async () => {
       const v = el.type === 'checkbox' ? el.checked : Math.max(Number(el.min), Math.min(Number(el.max), Number(el.value) || 0));
-      await saveSettings({ [id]: v } as Partial<Settings>);
+      settings = await saveSettings({ [id]: v } as Partial<Settings>);
+      renderTry();
       saved.textContent = 'Saved'; setTimeout(() => (saved.textContent = ''), 1200);
     };
   }
@@ -25,6 +31,8 @@ document.getElementById('shortcuts')!.onclick = (e) => { e.preventDefault(); voi
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ruleStatus = $('ruleStatus');
 let cleanup: CleanupConfig;
+/** the cleanup settings have loaded */
+let ready = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 function saveSoon() {
@@ -40,10 +48,30 @@ function saveSoon() {
   renderTry();
 }
 
+const COMMAND_NAMES: Record<string, string> = { newline: 'new line', paragraph: 'new paragraph', scratch: 'remove the last phrase', stop: 'stop dictation' };
+
+const shown = (d: Dictated) =>
+  d.kind === 'text' ? d.text
+  : d.kind === 'nothing' ? '(nothing: only hesitations)'
+  : d.command.kind === 'insert' ? (d.command.text === ' ' ? '(a space)' : d.command.text)
+  : `(voice command: ${COMMAND_NAMES[d.command.kind]})`;
+
+/**
+ * The preview: exactly what dictation types for this phrase at the start of an empty field, with the settings on this
+ * page (the same function the content script runs). When a rule pack that is off would change it, says so.
+ */
 function renderTry() {
+  if (!ready) return;
   const raw = ($('tryIn') as HTMLInputElement).value;
-  const p = phraseText(raw, '', cleanup);
-  $('tryOut').textContent = raw ? p.text || '(nothing: only hesitations)' : '';
+  const out = raw ? shown(dictated(raw, '', cleanup, settings.voiceCommands)) : '';
+  $('tryOut').textContent = out;
+  let hint = '';
+  for (const pack of RULES.filter((r) => r.pack && !r.under && !cleanup.rules[r.id])) {
+    const withPack = { ...cleanup, rules: { ...cleanup.rules, [pack.id]: true } };
+    const other = raw ? shown(dictated(raw, '', withPack, settings.voiceCommands)) : '';
+    if (other !== out) hint = `The ${pack.label.split(',')[0]} pack is off. With it on (Rule packs, above): ${other}`;
+  }
+  $('tryHint').textContent = hint;
 }
 
 function renderRules() {
@@ -106,6 +134,7 @@ function renderUser() {
 void (async () => {
   $('restoreKey').textContent = RESTORE_KEY;
   cleanup = await loadCleanup();
+  ready = true;
   renderRules(); renderUser();
   $('tryIn').oninput = renderTry;
   renderTry(); // text typed while the settings were loading

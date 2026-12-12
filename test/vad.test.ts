@@ -38,3 +38,40 @@ describe('PauseDetector', () => {
     expect(chunks(tone(3, 0, 0.001)).some((c) => v.push(c).pause)).toBe(false);
   });
 });
+
+/** silence with a click every `everyS` seconds: a few loud samples, as a mouse button or a tap on the desk */
+function clicks(seconds: number, everyS = 0.5, amp = 0.6) {
+  const x = Float32Array.from({ length: seconds * 16000 }, () => 0.0005 * (Math.random() * 2 - 1));
+  for (let t = 0.23; t < seconds; t += everyS) {
+    const at = Math.floor(t * 16000);
+    for (let i = 0; i < 80; i++) x[at + i] = amp * Math.exp(-i / 20) * (i % 2 ? -1 : 1);
+  }
+  return x;
+}
+
+describe('PauseDetector: clicks and noise do not start a phrase', () => {
+  it('mouse clicks in silence never start a phrase', () => {
+    const v = new PauseDetector(700);
+    const ev = chunks(clicks(6)).map((c) => v.push(c));
+    expect(ev.some((e) => e.speech)).toBe(true); // the clicks are loud…
+    expect(ev.some((e) => e.pause)).toBe(false); // …but no phrase starts, so none ends
+    expect(v.inPhrase).toBe(false);
+  });
+
+  it('a short word (250 ms) still starts a phrase, and its speech is counted', () => {
+    const v = new PauseDetector(700);
+    const x = new Float32Array([...tone(2, 0, 0.001), ...tone(0.25, 0.2, 0.001), ...tone(1, 0, 0.001)]);
+    const ev = chunks(x).map((c) => v.push(c));
+    expect(ev.filter((e) => e.pause)).toHaveLength(1);
+    expect(v.voicedMs).toBeGreaterThanOrEqual(200);
+  });
+
+  it('counts speech in a phrase, and starts over after reset', () => {
+    const v = new PauseDetector(700);
+    chunks(new Float32Array([...tone(1, 0, 0.001), ...tone(1, 0.3, 0.001)])).forEach((c) => v.push(c));
+    expect(v.inPhrase).toBe(true);
+    expect(v.voicedMs).toBeGreaterThan(900);
+    v.reset();
+    expect(v.voicedMs).toBe(0);
+  });
+});

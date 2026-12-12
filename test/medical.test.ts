@@ -277,3 +277,39 @@ describe('medical pack: data and helpers', () => {
     expect(cleanPhrase(raw, on)).toContain('paracetamol');
   });
 });
+
+describe('medical pack: abbreviations said letter by letter (near spellings)', () => {
+  it.each([
+    ['ขีบีซี', 'CBC'], // ข heard for ซ
+    ['ซีบีซ', 'CBC'], // the last vowel cut short
+    ['ซีบีซี่', 'CBC'], // a tone mark
+    ['สีบีสี', 'CBC'],
+    ['ส่งขีบีซีด่วน', 'ส่ง CBC ด่วน'],
+    ['ตรวจซีบีซ', 'ตรวจ CBC'],
+    ['เจาะซีบีซีกับบียูเอ็น', 'เจาะ CBC กับ BUN'],
+    ['ซีอาร์พีสูง', 'CRP สูง'],
+    ['เอซีแอลเอส', 'ACLS'],
+  ])('%s -> %s', (raw, want) => expect(note(raw)).toBe(want));
+
+  it.each(['ไปดูทีวีกับพี่', 'คนไข้ทีวีดี', 'อาการดีขึ้น', 'สีดีบี', 'บีบี', 'ซีซี'])('leaves %s alone', (raw) => expect(note(raw)).toBe(raw));
+
+  it('is part of the near-spellings switch', () => {
+    const exactOnly = { ...on, rules: { ...on.rules, medicalNear: false } };
+    expect(note('ขีบีซี', exactOnly)).toBe('ขีบีซี');
+  });
+});
+
+describe('medical pack: the settings page example (0.4.0 bug report)', () => {
+  // typed into "Try it" with two spaces, at the start of an empty field
+  const tryIt = (c: CleanupConfig) => phraseText('พาราเซตามอล  ขีบีซี', '', c).text;
+  it('with the pack on: paracetamol CBC, the drug name kept in lowercase', () => expect(tryIt(on)).toBe('paracetamol CBC'));
+  it('with the defaults (pack off) only the spaces change', () => expect(tryIt(DEFAULT_CLEANUP)).toBe('พาราเซตามอล ขีบีซี'));
+  it('a phrase said in English still gets its sentence capital', () => expect(phraseText('paracetamol five hundred', '', on).text).toMatch(/^Paracetamol/));
+});
+
+describe('medical pack: every correct Thai spelling of a drug or clinical word', () => {
+  // the list's own Thai spellings, each said on its own in a note: always the English term
+  const words = MEDICAL_TERMS.filter(([f, w]) => /^[ก-๛]+$/.test(f) && /[a-z]/.test(w) && w === w.toLowerCase());
+  it('there are such words', () => expect(words.length).toBeGreaterThan(50));
+  it.each(words)('%s -> %s', (find, written) => expect(note(find)).toBe(written));
+});

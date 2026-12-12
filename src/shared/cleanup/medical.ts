@@ -255,6 +255,133 @@ export function compileNear(list: readonly (readonly [string, string])[], everyd
 /** Part 1b: near spellings of the list's drugs and clinical words, never changing an everyday word. */
 export const medicalNear = compileNear(MEDICAL_TERMS, MEDICAL_EVERYDAY);
 
+// ---------------------------------------------------------------------------------------------------------------
+// abbreviations spelled out letter by letter
+
+/**
+ * The Thai names of the English letters, as the speech model writes them, tone marks and ็ left out (they are dropped
+ * before matching). The first is the usual spelling; the others are spellings the model writes for the same sound, or
+ * for a letter it mishears that way: C is "ซี", also "สี", and "ขี" (ข for ซ).
+ */
+const LETTER_NAMES: Record<string, string[]> = {
+  A: ['เอ'], B: ['บี', 'บิ'], C: ['ซี', 'สี', 'ศี', 'ขี', 'ซิ', 'สิ'], D: ['ดี', 'ดิ'], E: ['อี', 'อิ'], F: ['เอฟ'],
+  G: ['จี', 'จิ'], H: ['เอช', 'เฮช', 'เอส'], I: ['ไอ'], J: ['เจ'], K: ['เค'], L: ['แอล', 'เอล', 'แอว'], M: ['เอม'],
+  N: ['เอน'], O: ['โอ'], P: ['พี', 'พิ'], Q: ['คิว'], R: ['อาร์', 'อา'], S: ['เอส', 'เอซ'], T: ['ที', 'ทิ', 'ธี'],
+  U: ['ยู'], V: ['วี', 'วิ'], W: ['ดับเบิลยู', 'ดับบลิว', 'ดับลยู'], X: ['เอกซ์', 'เอกซ', 'เอก'], Y: ['วาย'], Z: ['แซด', 'เซด'],
+};
+/** ... and the letter said last with its vowel cut short ("ซีบีซ" for CBC) */
+const LAST_LETTER: Record<string, string> = { บ: 'B', ซ: 'C', ส: 'C', ด: 'D', จ: 'G', พ: 'P', ท: 'T', ว: 'V' };
+const TONE = /[็-๋]/; // ็ ่ ้ ๊ ๋
+/** The fewest letters an abbreviation needs to be matched by its letter names: two letters sound like everyday words. */
+export const MIN_LETTERS = 3;
+
+interface LetterNode { next: Map<string, LetterNode>; letters: string[] }
+function letterTrie(): LetterNode {
+  const root: LetterNode = { next: new Map(), letters: [] };
+  for (const [letter, names] of Object.entries(LETTER_NAMES)) {
+    for (const name of names) {
+      let t = root;
+      for (const c of name) t = t.next.get(c) ?? t.next.set(c, { next: new Map(), letters: [] }).get(c)!;
+      if (!t.letters.includes(letter)) t.letters.push(letter);
+    }
+  }
+  return root;
+}
+const LETTERS = letterTrie();
+
+/**
+ * Every way to read `s` (tone marks already dropped) from `from` as English letter names: for each end position, the
+ * letter strings that end there. Ambiguous names ("เอส" is S or, misheard, H) give several readings.
+ */
+function readLetters(s: string, from: number, max = 8): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  let frontier = new Map<number, string[]>([[from, ['']]]);
+  for (let n = 0; n < max && frontier.size; n++) {
+    const next = new Map<number, string[]>();
+    for (const [at, reads] of frontier) {
+      let t: LetterNode | undefined = LETTERS;
+      for (let i = at; i < s.length && t; i++) {
+        t = t.next.get(s[i]);
+        if (!t?.letters.length) continue;
+        const got = next.get(i + 1) ?? next.set(i + 1, []).get(i + 1)!;
+        for (const r of reads) for (const l of t.letters) if (got.length < 16) got.push(r + l);
+      }
+      // the last letter with its vowel cut short
+      const cut = LAST_LETTER[s[at]];
+      if (cut && reads[0] !== '') {
+        const got = out.get(at + 1) ?? out.set(at + 1, []).get(at + 1)!;
+        for (const r of reads) got.push(r + cut);
+      }
+    }
+    for (const [at, reads] of next) {
+      const got = out.get(at) ?? out.set(at, []).get(at)!;
+      got.push(...reads);
+    }
+    frontier = next;
+  }
+  return out;
+}
+
+/**
+ * A matcher for abbreviations of the list said letter by letter, in spellings the list does not have: "ขีบีซี",
+ * "ซีบีซ", "ซี่บีซี" -> CBC. The letters of each abbreviation come from its Latin spelling in the list ("cbc"); a run of
+ * Thai letter names that reads as those letters, starting and ending at a word edge of the browser's word breaker,
+ * becomes the written abbreviation. Only abbreviations of MIN_LETTERS letters or more, never inside an everyday word.
+ */
+export function compileLetters(list: readonly (readonly [string, string])[], everyday: Iterable<string> = []): (s: string) => string {
+  const byLetters = new Map<string, string | null>();
+  for (const [find, written] of list) {
+    if (isWordTerm(written) || !/^[a-z]+$/.test(find) || find.length < MIN_LETTERS) continue;
+    const k = find.toUpperCase();
+    const had = byLetters.get(k);
+    byLetters.set(k, had === undefined || had === written ? written : null);
+  }
+  for (const [k, w] of byLetters) if (w === null) byLetters.delete(k);
+  if (!byLetters.size) return (s) => s;
+  const skip = new Set(everyday), longestEveryday = longestOf(skip);
+  return (s) => {
+    if (!SEGMENTER || !/[ก-๛]/.test(s)) return s;
+    const hits: { start: number; end: number; written: string }[] = [];
+    for (const run of s.matchAll(/[ก-๛]+/g)) {
+      const at = run.index!, text = run[0];
+      // positions in the text without tone marks, and back
+      const keep: number[] = [];
+      let bare = '';
+      for (let i = 0; i < text.length; i++) if (!TONE.test(text[i])) { keep.push(i); bare += text[i]; }
+      keep.push(text.length);
+      const edges = new Set([...SEGMENTER.segment(text)].map((p) => p.index).concat(text.length));
+      for (let b = 0; b < bare.length; b++) {
+        if (!edges.has(keep[b])) continue;
+        let best: { end: number; written: string } | undefined;
+        for (const [e, reads] of readLetters(bare, b)) {
+          const end = keep[e];
+          // the tone mark after the last letter belongs to it
+          let full = end;
+          while (full < text.length && TONE.test(text[full])) full++;
+          if (!edges.has(full) || (best && best.end >= full)) continue;
+          const written = reads.map((r) => byLetters.get(r)).find(Boolean);
+          if (written && !skip.has(text.slice(keep[b], full))) best = { end: full, written };
+        }
+        if (best) {
+          hits.push({ start: at + keep[b], end: at + best.end, written: best.written });
+          const end = best.end;
+          b = keep.findIndex((k) => k >= end) - 1; // go on after it
+        }
+      }
+    }
+    if (!hits.length) return s;
+    const keepRanges = everydayRanges(s, skip, longestEveryday);
+    for (const h of hits.reverse()) {
+      if (keepRanges.some(([a, b]) => h.start < b && a < h.end && (a < h.start || b > h.end))) continue;
+      s = s.slice(0, h.start) + (isLetter(s[h.start - 1]) ? ' ' : '') + h.written + (isLetter(s[h.end]) ? ' ' : '') + s.slice(h.end);
+    }
+    return s;
+  };
+}
+
+/** Part 1c: abbreviations of the list said letter by letter, in spellings the list does not have. */
+export const medicalLetters = compileLetters(MEDICAL_TERMS, MEDICAL_EVERYDAY);
+
 /** Thai words before a lone number word that make it a number in a dose ("ครั้งละสองเม็ด", "ทุกหกชั่วโมง"). */
 const DOSE_BEFORE = ['ครั้งละ', 'วันละ', 'ทุก', 'ขนาด'];
 /** ... and after it ("ห้ามิลลิกรัม", "สองเม็ด", "สามวัน"). */
