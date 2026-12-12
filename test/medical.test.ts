@@ -9,13 +9,17 @@ import { punctuation } from '../src/shared/cleanup/rules';
 import { normalizeCleanup } from '../src/shared/cleanup/storage';
 
 const on: CleanupConfig = { ...DEFAULT_CLEANUP, rules: { ...DEFAULT_CLEANUP.rules, medical: true } };
+/** the pack turned off in the settings */
+const packOff: CleanupConfig = { ...DEFAULT_CLEANUP, rules: { ...DEFAULT_CLEANUP.rules, medical: false } };
 /** the phrase in the middle of a note, as the extension types it */
 const note = (raw: string, c: CleanupConfig = on) => phraseText(raw, 'ผล ', c).text;
 
-describe('medical pack: off by default', () => {
-  it('is off in the defaults and in an old saved config', () => {
-    expect(DEFAULT_CLEANUP.rules.medical).toBe(false);
-    expect(normalizeCleanup({ rules: { numbers: true } }).rules.medical).toBe(false);
+describe('medical pack: on by default, off when the user turned it off', () => {
+  it('is on in the defaults and in a config saved before the pack existed; a saved choice is kept', () => {
+    expect(DEFAULT_CLEANUP.rules.medical).toBe(true);
+    expect(normalizeCleanup({}).rules.medical).toBe(true);
+    expect(normalizeCleanup({ rules: { numbers: true } }).rules.medical).toBe(true);
+    expect(normalizeCleanup({ rules: { medical: false } }).rules.medical).toBe(false);
     expect(normalizeCleanup({ rules: { medical: true } }).rules.medical).toBe(true);
   });
   it.each([
@@ -24,8 +28,8 @@ describe('medical pack: off by default', () => {
     'bpหนึ่งร้อยยี่สิบทับแปดสิบ',
     'อุณหภูมิสามสิบแปดจุดห้าองศา',
   ])('changes nothing medical when off: %s', (raw) => {
-    const off = note(raw, DEFAULT_CLEANUP);
-    expect(off).not.toMatch(/CBC|BUN|paracetamol|BP|mg|°C/);
+    const text = note(raw, packOff);
+    expect(text).not.toMatch(/CBC|BUN|paracetamol|BP|mg|°C/);
   });
 });
 
@@ -131,10 +135,10 @@ describe('medical pack: words that must not change', () => {
     'the cat sat on the pad',
     'or else',
     'dp is a display port', // dp without x/y after it
-  ])('%s', (s) => expect(cleanPhrase(s, on)).toBe(cleanPhrase(s, DEFAULT_CLEANUP)));
+  ])('%s', (s) => expect(cleanPhrase(s, on)).toBe(cleanPhrase(s, packOff)));
 
   it('keeps โคลอน as the word (the bowel) instead of ":"', () => {
-    expect(note('ส่องกล้อง โคลอน ปกติ', DEFAULT_CLEANUP)).toContain(':');
+    expect(note('ส่องกล้อง โคลอน ปกติ', packOff)).toContain(':');
     expect(note('ส่องกล้อง โคลอน ปกติ')).toBe('ส่องกล้อง โคลอน ปกติ');
     expect(punctuation('a โคลอน b', ['โคลอน'])).toBe('a โคลอน b');
   });
@@ -154,7 +158,7 @@ describe('medical pack: near spellings', () => {
     expect(normalizeCleanup({ rules: { medical: true, medicalNear: false } }).rules.medicalNear).toBe(false);
     expect(note('พาราเซตตามอน', exactOnly)).toBe('พาราเซตตามอน');
     // and does nothing without the pack
-    expect(note('พาราเซตตามอน', { ...DEFAULT_CLEANUP, rules: { ...DEFAULT_CLEANUP.rules, medicalNear: true } })).toBe('พาราเซตตามอน');
+    expect(note('พาราเซตตามอน', { ...packOff, rules: { ...packOff.rules, medicalNear: true } })).toBe('พาราเซตตามอน');
   });
 
   it.each([
@@ -217,7 +221,7 @@ describe('medical pack: near spellings', () => {
     ['ชั้นไอโอโนสเฟียร์', 'I/O'],
   ])('matches a longer everyday word as a whole before a term inside it: %s', (s, term) => {
     expect(note(s)).not.toContain(term);
-    expect(note(s)).toBe(note(s, DEFAULT_CLEANUP));
+    expect(note(s)).toBe(note(s, packOff));
   });
 
   it('still replaces the term on its own and next to other words', () => {
@@ -226,7 +230,7 @@ describe('medical pack: near spellings', () => {
     expect(note('ซีทีสแกน')).toBe('CT สแกน'); // a medical word made with a term (NEAR_OK)
   });
 
-  it.each(GUARD as string[])('leaves everyday text alone: %s', (s: string) => expect(cleanPhrase(s, on)).toBe(cleanPhrase(s, DEFAULT_CLEANUP)));
+  it.each(GUARD as string[])('leaves everyday text alone: %s', (s: string) => expect(cleanPhrase(s, on)).toBe(cleanPhrase(s, packOff)));
 });
 
 describe('medical pack: data and helpers', () => {
@@ -303,7 +307,10 @@ describe('medical pack: the settings page example (0.4.0 bug report)', () => {
   // typed into "Try it" with two spaces, at the start of an empty field
   const tryIt = (c: CleanupConfig) => phraseText('พาราเซตามอล  ขีบีซี', '', c).text;
   it('with the pack on: paracetamol CBC, the drug name kept in lowercase', () => expect(tryIt(on)).toBe('paracetamol CBC'));
-  it('with the defaults (pack off) only the spaces change', () => expect(tryIt(DEFAULT_CLEANUP)).toBe('พาราเซตามอล ขีบีซี'));
+  it('with the defaults (pack on) the same; with the pack off only the spaces change', () => {
+    expect(tryIt(DEFAULT_CLEANUP)).toBe('paracetamol CBC');
+    expect(tryIt(packOff)).toBe('พาราเซตามอล ขีบีซี');
+  });
   it('a phrase said in English still gets its sentence capital', () => expect(phraseText('paracetamol five hundred', '', on).text).toMatch(/^Paracetamol/));
 });
 

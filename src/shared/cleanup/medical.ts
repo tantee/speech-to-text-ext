@@ -1,5 +1,5 @@
 /**
- * The medical term pack (off by default): English clinical words, abbreviations and drug names that Thai clinicians
+ * The medical term pack (on by default since 0.4.1): English clinical words, abbreviations and drug names that Thai clinicians
  * say in Thai, written the way a Thai hospital note writes them, and the note's formats for vital signs and doses.
  *
  * Two parts, run by cleanPhrase where they belong among the other rules:

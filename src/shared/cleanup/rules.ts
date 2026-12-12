@@ -36,7 +36,7 @@ export interface CleanupConfig {
 
 /**
  * The rules with their labels and defaults for the settings page, in the order they run. A rule pack (`pack`) is a set
- * of extra rules for one kind of writing, off by default; cleanPhrase runs its parts where they belong among the rules.
+ * of extra rules for one kind of writing (the medical pack is on by default); cleanPhrase runs its parts where they belong among the rules.
  * A rule `under` another is a part of it: it runs only when that one is on too.
  */
 export const RULES: { id: RuleId; label: string; on: boolean; pack?: boolean; under?: RuleId }[] = [
@@ -49,7 +49,7 @@ export const RULES: { id: RuleId; label: string; on: boolean; pack?: boolean; un
   { id: 'punctuation', label: 'Spoken punctuation inside a phrase (“comma”, “จุด”, “ขึ้นบรรทัดใหม่”); “literal comma” types the word', on: true },
   { id: 'spacing', label: 'Spacing: one space between Thai and English or digits, no stray spaces in Thai', on: true },
   { id: 'capitalize', label: 'Capital letter at the start of English sentences', on: true },
-  { id: 'medical', label: 'Medical terms, Thai/English: ซีบีซี → CBC, พาราเซตามอล → paracetamol, บีพี 120 ทับ 80 → BP 120/80, ห้าร้อยมิลลิกรัม → 500 mg', on: false, pack: true },
+  { id: 'medical', label: 'Medical terms, Thai/English: ซีบีซี → CBC, พาราเซตามอล → paracetamol, บีพี 120 ทับ 80 → BP 120/80, ห้าร้อยมิลลิกรัม → 500 mg', on: true, pack: true },
   { id: 'medicalNear', label: 'Also near spellings of drugs and clinical words (พาราเซตตามอน, เมดฟอมิน → paracetamol, metformin)', on: true, pack: true, under: 'medical' },
 ];
 

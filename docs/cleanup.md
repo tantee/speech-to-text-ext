@@ -147,7 +147,8 @@ the field, and “I” for a lone “i” (“i'm” → “I'm”). Turning thi
 
 ## Rule packs
 
-Extra rules for one kind of writing, off until you turn them on under **Rule packs** in the settings.
+Extra rules for one kind of writing, under **Rule packs** in the settings. The medical pack is on by default (since
+0.4.1); turn it off there if you do not write clinical notes.
 
 - **Medical terms, Thai/English**: clinical abbreviations, English medical words and drug names said in Thai, written
   as a Thai hospital note writes them, and formats for BP, temperature, pulse and doses. Its term list runs right

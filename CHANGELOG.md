@@ -4,11 +4,18 @@ All notable changes to Phut. Versions follow `version` in `package.json`; a rele
 
 ## 0.4.1
 
+### Changed
+
+- **The medical terms pack is on by default.** A new install, or one that never saved cleanup settings, has it on; a
+  choice saved in the settings page is kept (turn it off under Settings → Cleanup → Rule packs). Everyday Thai words
+  are still never changed, but spelled-out abbreviations become English (ไอซียู → ICU) and “โคลอน” is the word, not
+  “:”.
+
 ### Fixed
 
 - **"Try it" on the settings page showed the medical terms unchanged** (พาราเซตามอล ขีบีซี stayed as typed). The
-  medical pack is off in a new install (Settings → Cleanup → Rule packs), and the preview gave no sign of it. The
-  preview now says when a rule pack that is off would change the phrase, and what it would type with it on.
+  medical pack was off in a new install, and the preview gave no sign of it. The pack is now on by default (above),
+  and the preview says when a rule pack that is off would change the phrase, and what it would type with it on.
 - "Try it" runs the same function as dictation (`src/shared/dictated.ts`), with the same settings: voice commands
   ("(voice command: new line)") and dropped hesitations show as dictation handles them.
 - Medical terms: abbreviations spelled out in other ways are found by their letter names: ขีบีซี, ซีบีซ, ซีบีซี่,

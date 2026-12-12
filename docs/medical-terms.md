@@ -5,8 +5,10 @@ For doctors and nurses who dictate notes in Thai mixed with English medical term
 often in Thai letters or a mix ("ไฮเปอร์เทนtion"). This pack puts the note's spelling back, and writes vital signs
 and doses the way a note does.
 
-It is **off by default**, so nobody else's text is affected. Turn it on in **Settings → Cleanup → Rule packs →
-Medical terms, Thai/English**. Like the other cleanup rules it runs on your computer, with no AI model and no network,
+It is **on by default** (since 0.4.1). To turn it off, uncheck **Settings → Cleanup → Rule packs → Medical terms,
+Thai/English**; a choice you saved is kept across updates. The pack never changes an everyday Thai word (see
+[Near spellings](#near-spellings)), but it does write English for spelled-out abbreviations and clinical words
+("ไอซียู" → ICU) and turns off "โคลอน" as spoken punctuation, so turn it off if you do not write clinical notes. Like the other cleanup rules it runs on your computer, with no AI model and no network,
 and **Alt+Shift+Z** (⌥⇧Z) types the last phrase the way it was heard.
 
 ## What it does
