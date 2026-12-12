@@ -42,18 +42,31 @@ export function spaceScripts(t: string): string {
     .replace(new RegExp(`([A-Za-z0-9'])([${THAI}])`, 'g'), '$1 $2');
 }
 
+/** What tidy() does besides the separating space; the cleanup settings can turn these off. */
+export interface TidyOptions {
+  /** a space between Thai and Latin letters or digits (default true) */
+  space?: boolean;
+  /** "I" on its own and a capital at the start of an English sentence (default true) */
+  capitalize?: boolean;
+}
+
 /**
  * The text to type for a phrase, given the text just before the caret:
  * a separating space when needed, standalone English "i" as "I", and a capital at the start of an English sentence.
+ * New lines in the phrase (from spoken punctuation) are kept.
  */
-export function tidy(phrase: string, before: string): string {
-  let t = spaceScripts(phrase.replace(/\s+/g, ' ').trim());
+export function tidy(phrase: string, before: string, o: TidyOptions = {}): string {
+  let t = phrase.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/^ +| +$/g, '');
+  if (o.space !== false) t = spaceScripts(t);
   if (!t) return '';
-  t = t.replace(/(^|\s)i(?=('(m|ll|ve|d))?(\s|$))/g, '$1I');
-  const prev = before.replace(/[ \t ]+$/, '');
-  const sentenceStart = prev === '' || /[.?!\n]$/.test(prev);
-  if (sentenceStart && LATIN.test(t[0])) t = t[0].toUpperCase() + t.slice(1);
+  if (o.capitalize !== false) {
+    t = t.replace(/(^|\s)i(?=('(m|ll|ve|d))?(\s|$))/g, '$1I');
+    const prev = before.replace(/[ \t\u00a0]+$/, '');
+    const sentenceStart = prev === '' || /[.?!\n]$/.test(prev);
+    if (sentenceStart && LATIN.test(t[0])) t = t[0].toUpperCase() + t.slice(1);
+  }
   const last = before.slice(-1);
-  const needsSpace = before !== '' && !/\s/.test(last) && !OPENERS.has(last);
+  // no space before punctuation or a new line at the start of the phrase ("comma and…" -> ", and…")
+  const needsSpace = before !== '' && !/\s/.test(last) && !OPENERS.has(last) && !/^[.,?!;:)ๆ\n ]/.test(t);
   return (needsSpace ? ' ' : '') + t;
 }

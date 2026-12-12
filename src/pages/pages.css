@@ -18,3 +18,11 @@ table { border-collapse: collapse; width: 100%; }
 td, th { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ok { color: #188038; } .bad { color: var(--accent); }
 footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
+h3 { font-size: 14px; margin: 20px 0 6px; font-weight: 600; }
+select, input[type=text] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+#userRules input[type=text] { width: 100%; }
+#userRules td:nth-child(3), #userRules td:nth-child(4), #userRules td:nth-child(5) { width: 1%; white-space: nowrap; }
+#userRules input.invalid { border-color: var(--accent); }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+label.col { display: flex; flex-direction: column; gap: 6px; }
+.tryOut { white-space: pre-wrap; min-height: 1.5em; padding: 8px 10px; border-radius: 8px; background: var(--soft); }

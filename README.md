@@ -20,6 +20,11 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
 - Voice commands, said on their own: “ขึ้นบรรทัดใหม่” / “new line”, “ขึ้นย่อหน้าใหม่” / “new paragraph”,
   “ลบวลีล่าสุด” / “scratch that”, “หยุดพิมพ์” / “stop dictation”, “จุด” / “period”, “คอมมา” / “comma”,
   “เครื่องหมายคำถาม” / “question mark”, “เว้นวรรค” / “space”.
+- Each phrase is cleaned up on your computer before it is typed: hesitations (เอ่อ, um) and stutters removed, Thai
+  numbers as digits (สามสิบห้า → 35, ร้อยละห้า → 5%), punctuation said inside a phrase (“hello comma world”), tech
+  words (กิตฮับ → GitHub), spacing and capitals. No AI model: fixed rules you can turn off one by one, plus your own
+  replacements, in **Settings → Cleanup**. **Alt+Shift+Z** (⌥⇧Z) types the last cleaned-up phrase as it was heard.
+  See [docs/cleanup.md](docs/cleanup.md).
 - Where it cannot type (chrome:// pages, the Web Store, the PDF viewer, fields in frames from another site), the text
   is copied so you can paste it.
 
@@ -61,6 +66,7 @@ Never ship it (`pnpm package` refuses it). Manual checks for real sites are in [
 | `src/engine/` | Paxa PoopeyASR port (`paxa/`, from `infer.py`), model loading, pause detection |
 | `src/content/` | Finds the field, shows the bubble, types each phrase (`execCommand('insertText')`, so the page's undo works) |
 | `src/shared/text.ts` | Voice commands and tidying (spaces between phrases and between Thai and English, English capitals) |
+| `src/shared/cleanup/` | Rule-based cleanup of each phrase ([docs/cleanup.md](docs/cleanup.md)): rules, word lists, Thai numbers, sync storage |
 | `src/pages/` | Popup, settings, microphone setup, About and licences |
 | `scripts/paxa/` | Converting Paxa's weights to ONNX (`export_onnx.py`) and checking them against PyTorch |
 
