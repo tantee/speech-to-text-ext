@@ -255,16 +255,17 @@ export const ENGLISH_OK = ['bun', 'bid', 'tid', 'po', 'od', 'ast', 'alt', 'alp',
  * reports any that it does, and test/medical.test.ts checks the same kind of text.
  */
 /**
- * Spellings of a term that the everyday word list (everyday-th.txt) also holds, because the corpus and the dictionary
- * have medical words: near matching may still change them. Everything else in that list that sounds like a term is
- * never changed (candidates.md lists it: แอดมิน, ค่อนวัน, เสพติด, ไดออกซิน, เซ็กชั่น…).
+ * Words of the everyday word list (everyday-th.txt) that the pack may still change: spellings of a term, which the
+ * corpus and the dictionary hold because they have medical words, and medical words made with a term (ซีทีสแกน).
+ * Every other word of that list that the pack would change, by its exact list or by near matching, is never changed
+ * (candidates.md lists them: แอดมิน, ค่อนวัน, เสพติด, ไดออกซิน, เอสซีแอสเสท, บีทีเอส, ไอโอดิน…).
  */
 export const NEAR_OK = [
   'เพร็ดนิโซโลน', 'อะดรีนาลิน', 'อดรีนาลิน', 'สโตร๊ค', 'ครีอะตินีน', 'ซาลบูทานอล', 'ซิโปรฟลอกซาซิน', 'เซฟทริอะโซน',
   'ทิโอฟิลีน', 'ไนเฟดิพีน', 'บิซาโคดิล', 'บิสาโคดิล', 'เพนนิซซิลลิน', 'เพนนิซิลิน', 'เพนิซิลิน', 'เพนิซิลลินจี',
   'ฟิไนโตอิน', 'เมโทรไนดาโซล', 'เมลิออยโดซีส', 'เล็ปโตสไปโรซิส', 'เลปโตสไปโรซีส', 'แล็กตูโลส', 'อ็อกซิโทซิน',
   'อะโทรพีน', 'อะบูมิน', 'แอลบูมิน', 'อะม็อกซี่ซิลีน', 'อัลเลอจี', 'อินสุลิน', 'อิพิเนฟริน', 'โอเซลตามิเวียร์',
-  'โอมีพราโซล', 'ไอบูโปรเฟน', 'ไฮโดรคอรติโซน',
+  'โอมีพราโซล', 'ไอบูโปรเฟน', 'ไฮโดรคอรติโซน', 'ซีทีสแกน', 'โมบายไอซียู',
 ];
 
 export const GUARD = [

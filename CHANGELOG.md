@@ -17,6 +17,13 @@ All notable changes to Phut. Versions follow `version` in `package.json`; a rele
   speed: 46.4% → 58.5% (drugs 57.8% → 86.2%); example sentences exactly right: 35 → 55 of 134; everyday text changed:
   still none ([docs/medical-terms.md](docs/medical-terms.md#near-spellings)).
 
+### Fixed
+
+- Medical terms: a longer everyday word is matched as a whole before a term spelled at its start, so เอสซีแอสเสท,
+  บีทีเอส, ยูเอชที and ไอโอดิน no longer become "SC แอสเสท", "BT เอส", "U/A ชที", "I/O ดิน".
+- Tests: the end-to-end spacing test waits for the phrase from a whole loop of the clip and checks the spacing,
+  not the model's spelling of the first Thai word.
+
 ## 0.3.1
 
 ### Fixed

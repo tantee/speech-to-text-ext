@@ -32,6 +32,30 @@ function wordEdges(s: string): Set<number> | null {
   return edges;
 }
 
+const SEGMENTER = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+
+/**
+ * Where the words of `everyday` are in `s`, as [start, end) ranges: spans of whole pieces of the word breaker, so a
+ * long word is found as a whole before any shorter term inside it ("เอสซีแอสเสท" holds "เอสซี", SC). Nothing in a
+ * range is replaced, by the exact list or by near matching.
+ */
+function everydayRanges(s: string, everyday: ReadonlySet<string>, longest: number): [number, number][] {
+  const out: [number, number][] = [];
+  if (!SEGMENTER || !everyday.size) return out;
+  for (const run of s.matchAll(/[ก-๛]+/g)) {
+    const at = run.index!, text = run[0];
+    if (text.length < 2) continue;
+    const edges = [...SEGMENTER.segment(text)].map((p) => p.index).concat(text.length);
+    for (let i = 0; i < edges.length - 1; i++) {
+      for (let j = i + 1; j < edges.length && edges[j] - edges[i] <= longest; j++) {
+        if (everyday.has(text.slice(edges[i], edges[j]))) out.push([at + edges[i], at + edges[j]]);
+      }
+    }
+  }
+  return out;
+}
+const longestOf = (words: Iterable<string>) => { let n = 0; for (const w of words) n = Math.max(n, w.length); return n; };
+
 /**
  * A term as a whole word. Like wordPattern, except that a Latin edge may touch Thai: the model glues the Latin it
  * writes to the Thai around it ("bpหนึ่งร้อย", "ส่งcbc").
@@ -76,12 +100,14 @@ const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
  * A replacement function for a list of [find, written] pairs: whole words only, longest first, case ignored, with a
  * space between the written term and a word it touches. Exported for scripts/medical/, which tries other lists.
  */
-export function compileTerms(list: readonly (readonly [string, string])[]): (s: string) => string {
+export function compileTerms(list: readonly (readonly [string, string])[], everyday: Iterable<string> = []): (s: string) => string {
   const map = new Map(list.map(([find, written]) => [key(find), written]));
   if (!map.size) return (s) => s;
   const re = new RegExp(termsSource(map.keys()), 'giu');
+  const skip = new Set(everyday), longest = longestOf(skip);
   return (s) => {
     let edges: Set<number> | null | undefined;
+    let keep: [number, number][] | undefined;
     return s.replace(re, (m: string, off: number) => {
       const written = map.get(key(m));
       if (!written) return m;
@@ -89,6 +115,9 @@ export function compileTerms(list: readonly (readonly [string, string])[]): (s: 
       if (thaiHead || thaiTail) {
         if (edges === undefined) edges = wordEdges(s);
         if (edges && ((thaiHead && !edges.has(off)) || (thaiTail && !edges.has(end)))) return m;
+        // inside an everyday word that is longer than the term
+        keep ??= everydayRanges(s, skip, longest);
+        if (keep.some(([a, b]) => off < b && a < end && (a < off || b > end))) return m;
       }
       return (isWordChar(s[off - 1]) ? ' ' : '') + written + (isWordChar(s[end]) ? ' ' : '');
     });
@@ -96,7 +125,7 @@ export function compileTerms(list: readonly (readonly [string, string])[]): (s: 
 }
 
 /** Part 1: the pack's replacement list (medical-data.ts). */
-export const medicalTerms = compileTerms(MEDICAL_TERMS);
+export const medicalTerms = compileTerms(MEDICAL_TERMS, MEDICAL_EVERYDAY);
 
 // ---------------------------------------------------------------------------------------------------------------
 // near spellings
@@ -140,7 +169,7 @@ export function compileNear(list: readonly (readonly [string, string])[], everyd
   }
   for (const [k, w] of byKey) if (w === null) byKey.delete(k);
   if (!byKey.size) return (s) => s;
-  const skip = new Set(everyday);
+  const skip = new Set(everyday), longestEveryday = longestOf(skip);
   // the keys by their first letter and length: a near match starts with the same sound and is about as long
   const buckets = new Map<string, string[][]>();
   for (const k of byKey.keys()) {
@@ -168,11 +197,10 @@ export function compileNear(list: readonly (readonly [string, string])[], everyd
     }
     return found;
   };
-  const seg = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+  const seg = SEGMENTER;
   return (s) => {
     if (!seg || !/[ก-๛]/.test(s)) return s;
     const hits: Near[] = [];
-    const keep: [number, number][] = [];
     for (const run of s.matchAll(/[ก-๛]+/g)) {
       const at = run.index!, text = run[0];
       const edges = [...seg.segment(text)].map((p) => p.index).concat(text.length);
@@ -195,9 +223,7 @@ export function compileNear(list: readonly (readonly [string, string])[], everyd
       };
       for (let i = 0; i < edges.length - 1; i++) {
         for (let j = i + 1; j < edges.length && j - i <= MAX_PIECES; j++) {
-          // an everyday word here: nothing inside it changes
-          if (skip.has(text.slice(edges[i], edges[j]))) keep.push([at + edges[i], at + edges[j]]);
-          if (edges[j] - edges[i] > longest + 4) continue;
+          if (edges[j] - edges[i] > longest + 4) break;
           for (const end of ends(j)) {
             if (end <= edges[i]) continue;
             // one piece of the word breaker is a word of its Thai dictionary ("เสพติด"): a misheard term is not, it
@@ -211,8 +237,10 @@ export function compileNear(list: readonly (readonly [string, string])[], everyd
         }
       }
     }
-    const free = (h: Near) => !keep.some(([a, b]) => h.start < b && a < h.end);
     if (!hits.length) return s;
+    // an everyday word: nothing inside it changes
+    const keep = everydayRanges(s, skip, longestEveryday);
+    const free = (h: Near) => !keep.some(([a, b]) => h.start < b && a < h.end);
     hits.sort((a, b) => a.dist - b.dist || a.gap - b.gap || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
     const chosen: Near[] = [];
     for (const h of hits) if (free(h) && !chosen.some((c) => h.start < c.end && c.start < h.end)) chosen.push(h);

@@ -91,7 +91,9 @@ These run after Thai numbers become digits, so they work with Arabic or Thai dig
 ## What it leaves alone
 
 - **Whole words only.** A Latin spelling must not touch a letter or digit. A Thai spelling must start and end where
-  the browser's Thai dictionary puts a word edge: "ไอโอ" becomes I/O in "บันทึกไอโอ" but not inside "ไอโอดีน".
+  the browser's Thai dictionary puts a word edge: "ไอโอ" becomes I/O in "บันทึกไอโอ" but not inside "ไอโอดีน". A
+  longer everyday word is matched as a whole first, so a term spelled at its start stays: เอสซี (SC) in เอสซีแอสเสท,
+  บีที (BT) in บีทีเอส, ไอโอ in ไอโอดิน (`MEDICAL_EVERYDAY`, below).
 - **Everyday words.** Near spellings never change an everyday Thai word (see [Near spellings](#near-spellings)).
   Spellings that are also everyday Thai or English are not in the list: เอซี (AC: also air
   conditioning), พีซี (PC: a computer), ซีซี as an abbreviation (it is the unit cc), เพลท (Plt: also a bone plate),
@@ -131,8 +133,9 @@ the model's real output, offline, by the scripts in [`scripts/medical/`](../scri
    never used to build it.
 5. The near-spelling guard comes from `scripts/medical/everyday-th.txt`: Thai words seen 5 times or more in the Thai
    National Corpus and the words of a Thai dictionary, from PyThaiNLP (`tnc_freq.txt`, `words_th.txt`, CC0). The words
-   among them that sound like a term become `MEDICAL_EVERYDAY` in `medical-data.ts`, except spellings of a term
-   (`NEAR_OK` in `terms.mjs`); `candidates.md` lists them.
+   among them that the pack would change (a term spelled inside them, or a sound like a term's) become
+   `MEDICAL_EVERYDAY` in `medical-data.ts`, except spellings of a term (`NEAR_OK` in `terms.mjs`); `candidates.md`
+   lists them. Neither the exact list nor near matching changes them or anything inside them.
 
 ### Accuracy
 

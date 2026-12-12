@@ -52,7 +52,7 @@ optimistic. Near matching was tuned on the term clips and the everyday word list
 
 - 67 made-up everyday sentences (typed, not spoken) with words close to the pack's, exact: 0 changed.
 - 67 made-up everyday sentences (typed, not spoken) with words close to the pack's, near: 0 changed.
-- 69,716 words of `everyday-th.txt`, each alone: 32 changed by near matching (those marked
+- 69,716 words of `everyday-th.txt`, each alone: 31 changed by near matching (those marked
   NEAR_OK are spellings of a term that the word lists hold, listed in `terms.mjs`):
   - `สโตร๊ค` → `stroke` (NEAR_OK)
   - `เพร็ดนิโซโลน` → `prednisolone` (NEAR_OK)
@@ -80,7 +80,6 @@ optimistic. Near matching was tuned on the term clips and the everyday word list
   - `อัลเลอจี` → `allergy` (NEAR_OK)
   - `อินสุลิน` → `insulin` (NEAR_OK)
   - `อิพิเนฟริน` → `epinephrine` (NEAR_OK)
-  - `เอสซีแอสเสท` → `SC abscess`
   - `แอลบูมิน` → `albumin` (NEAR_OK)
   - `โอเซลตามิเวียร์` → `oseltamivir` (NEAR_OK)
   - `โอมีพราโซล` → `omeprazole` (NEAR_OK)

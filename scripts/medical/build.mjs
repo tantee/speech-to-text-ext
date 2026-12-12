@@ -37,8 +37,8 @@ ${lines(units).join('\n')}
 ];
 
 /**
- * Everyday Thai words (scripts/medical/everyday-th.txt, from the Thai National Corpus) that sound like a drug or
- * clinical word of the list: near matching never changes them, nor anything inside them.
+ * Everyday Thai words (scripts/medical/everyday-th.txt) that hold a term's spelling or sound like a term: the pack
+ * never changes them, nor anything inside them.
  */
 export const MEDICAL_EVERYDAY: string[] = [
 ${everyday.map((e) => e.word).reduce((rows, w) => { const last = rows[rows.length - 1]; if (last && last.length + w.length < 110) rows[rows.length - 1] = `${last} ${q(w)},`; else rows.push(`  ${q(w)},`); return rows; }, []).join('\n')}
@@ -56,12 +56,13 @@ them spellings the model wrote. These ${rejected.length} were left out:
 |---|---|---|
 ${rejected.sort((a, b) => a.why.localeCompare(b.why) || a.find.localeCompare(b.find)).map((r) => `| ${r.find.replace(/\|/g, '\\|')} | ${r.written} | ${r.why} |`).join('\n')}
 
-## Everyday words near matching leaves alone
+## Everyday words the pack leaves alone
 
-${everyday.length} words of \`everyday-th.txt\` sound like a term of the list. They are \`MEDICAL_EVERYDAY\`: near matching never
-changes them. A term's own spelling found here belongs in \`NEAR_OK\` in \`terms.mjs\` instead.
+${everyday.length} words of \`everyday-th.txt\` would be changed by the pack: a term spelled inside a longer word, or a word
+that sounds like a term. They are \`MEDICAL_EVERYDAY\`: the pack never changes them, nor anything inside them. A term's
+own spelling found here belongs in \`NEAR_OK\` in \`terms.mjs\` instead.
 
-| Word | Times in the corpus | Near matching alone would write |
+| Word | Times in the corpus | Without this guard the pack would write |
 |---|---|---|
 ${everyday.map((e) => `| ${e.word} | ${e.count} | ${e.would} |`).join('\n')}
 `;

@@ -573,19 +573,22 @@ them spellings the model wrote. These 567 were left out:
 | ไอเลีt | ileus | two Thai words or fewer |
 | ไฮโปเtนtion | hypotension | two Thai words or fewer |
 
-## Everyday words near matching leaves alone
+## Everyday words the pack leaves alone
 
-58 words of `everyday-th.txt` sound like a term of the list. They are `MEDICAL_EVERYDAY`: near matching never
-changes them. A term's own spelling found here belongs in `NEAR_OK` in `terms.mjs` instead.
+85 words of `everyday-th.txt` would be changed by the pack: a term spelled inside a longer word, or a word
+that sounds like a term. They are `MEDICAL_EVERYDAY`: the pack never changes them, nor anything inside them. A term's
+own spelling found here belongs in `NEAR_OK` in `terms.mjs` instead.
 
-| Word | Times in the corpus | Near matching alone would write |
+| Word | Times in the corpus | Without this guard the pack would write |
 |---|---|---|
 | ยาเสพติด | 2038 | ยา sepsis |
 | ยาเสพย์ติด | 374 | ยา sepsis |
 | เสพย์ติด | 186 | sepsis |
 | ศาลชั้นต้น | 145 | suction ต้น |
 | ลาตินอเมริกา | 96 | ลาตินอ melena |
+| บีโอดี | 61 | บีOD |
 | หมูสามชั้น | 51 | หมู suction |
+| บีทียู | 14 | BT ยู |
 | ค่าขึ้นศาล | 6 | ค่า consult |
 | ออฟเซต | 6 | abscess |
 | ขึ้นโรงขึ้นศาล | 0 | ขึ้นโรง consult |
@@ -597,9 +600,11 @@ changes them. A term's own spelling found here belongs in `NEAR_OK` in `terms.mj
 | คาแร็กเตอร์ | 0 | คา lactate อร์ |
 | คาแรกเตอร์ | 0 | คา lactate อร์ |
 | คาแร็คเตอร์ | 0 | คา lactate อร์ |
+| เจเอสแอล | 0 | เจ SL |
 | ฉัตรสามชั้น | 0 | ฉัตร suction |
 | ซักค้าน | 0 | suction |
 | ซ้ำชั้น | 0 | suction |
+| ซีทีเอ็กซ์ | 0 | CT เอ็กซ์ |
 | เซ็กชั่น | 0 | suction |
 | เซ็กซี่สตาร์ | 0 | sepsis ตาร์ |
 | เซ็คชั่น | 0 | suction |
@@ -617,24 +622,47 @@ changes them. A term's own spelling found here belongs in `NEAR_OK` in `terms.mj
 | ทรานแซคชั่น | 0 | ทราน suction |
 | ทรานแซคชัน | 0 | ทราน suction |
 | ทะแยสามชั้น | 0 | ทะแย suction |
+| ทีดีอาร์ไอ | 0 | ทีดีRI |
 | ที่ประชุมใหญ่ของศาลฎีกา | 0 | ที่ประชุมใหญ่ consult ฎีกา |
+| ทีโออาร์ | 0 | ทีOR |
+| นมยูเอชที | 0 | นม U/A ชที |
+| นาโอเอโร | 0 | นา OA โร |
+| บีทีเอส | 0 | BT เอส |
 | ผู้ติดยาเสพติด | 0 | ผู้ติดยา sepsis |
 | ผู้เสพติด | 0 | ผู้ sepsis |
 | แฟคเตอริ่ง | 0 | fracture ริ่ง |
 | แฟคเตอร์ | 0 | fracture |
 | เมดินา | 0 | melena |
 | ยาเสพติดให้โทษ | 0 | ยา sepsis ให้โทษ |
+| ยูเอชที | 0 | U/A ชที |
+| ยูเอสวอชท์ | 0 | U/A สวอชท์ |
 | โรสมารินัส | 0 | โรส melena ส |
 | วิซคอนซิน | 0 | วิซ consult |
+| วีเอสโอ | 0 | V/S โอ |
 | สามชั้น | 0 | suction |
 | สารเสพติด | 0 | สาร sepsis |
 | สำนักงานคณะกรรมการการป้องกันและปราบปรามยาเสพติด | 0 | สำนักงานคณะกรรมการการป้องกันและปราบปรามยา sepsis |
 | สำนักงานคดียาเสพติด | 0 | สำนักงานคดียา sepsis |
 | สิ่งเสพติด | 0 | สิ่ง sepsis |
 | เสพติด | 0 | sepsis |
+| อาร์ซีเอ | 0 | อาร์CA |
 | อาร์ทีเมีย | 0 | anemia |
 | อิเลียด | 0 | ileus |
+| เอชซีเอ | 0 | H/C เอ |
+| เอดีเอสแอล | 0 | เอดีSL |
+| เอยูเอ | 0 | เอ U/A |
 | เอเลียต | 0 | ileus |
-| เอสซีแอสเสท | 0 | เอสซี abscess |
+| เอสซีปาร์ค | 0 | SC ปาร์ค |
+| เอสซีแอสเสท | 0 | SC แอสเสท |
+| เอเอฟพี | 0 | AF พี |
+| เอเอฟเอส | 0 | AF เอส |
 | แอดมิน | 0 | admit |
 | แอดมิสชัน | 0 | admit ชัน |
+| แอลเอชซี | 0 | แอล H/C |
+| โอดีเอ็ม | 0 | OD เอ็ม |
+| โออาร์เอฟ | 0 | OR เอฟ |
+| ไอเอฟซีที | 0 | ไอเอฟ CT |
+| ไอเอ็มเอฟ | 0 | IM เอฟ |
+| ไอโอดิน | 0 | I/O ดิน |
+| ไอโอโนสเฟียร์ | 0 | I/O โนสเฟียร์ |
+| เฮชไอวี | 0 | เฮช IV |

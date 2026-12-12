@@ -207,6 +207,25 @@ describe('medical pack: near spellings', () => {
     expect(medicalNear('ผู้ป่วยเสพติดสุรา')).toBe('ผู้ป่วยเสพติดสุรา');
   });
 
+  it.each([
+    ['เอสซีแอสเสท', 'SC'], // เอสซี (SC) starts a longer word
+    ['เอสซีปาร์ค', 'SC'],
+    ['นั่งบีทีเอสไปทำงาน', 'BT'],
+    ['ดื่มนมยูเอชที', 'U/A'],
+    ['กู้เงินไอเอ็มเอฟ', 'IM'],
+    ['ทาไอโอดินที่แผล', 'I/O'],
+    ['ชั้นไอโอโนสเฟียร์', 'I/O'],
+  ])('matches a longer everyday word as a whole before a term inside it: %s', (s, term) => {
+    expect(note(s)).not.toContain(term);
+    expect(note(s)).toBe(note(s, DEFAULT_CLEANUP));
+  });
+
+  it('still replaces the term on its own and next to other words', () => {
+    expect(note('ฉีดเอสซี')).toBe('ฉีด SC');
+    expect(note('ฉีดยาเอสซีวันละครั้ง')).toBe('ฉีดยา SC วันละครั้ง');
+    expect(note('ซีทีสแกน')).toBe('CT สแกน'); // a medical word made with a term (NEAR_OK)
+  });
+
   it.each(GUARD as string[])('leaves everyday text alone: %s', (s: string) => expect(cleanPhrase(s, on)).toBe(cleanPhrase(s, DEFAULT_CLEANUP)));
 });
 
