@@ -33,6 +33,13 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
   paracetamol). See [docs/medical-terms.md](docs/medical-terms.md).
 - Where it cannot type (chrome:// pages, the Web Store, the PDF viewer, fields in frames from another site), the text
   is copied so you can paste it.
+- The toolbar icon shows a red **●** while listening and **…** while the model loads. An amber **!** means Phut needs
+  you: it could not get into the page, the microphone is not allowed, the speech model failed, or it copied phrases it
+  could not type. Hover the icon for the reason, or click it: the popup says what to do, and the **!** goes away. A
+  normal stop leaves no badge.
+- **Updates:** Web Store installs update on their own. The popup shows the installed version and **Check for updates**;
+  when an update is ready it offers to reload Phut (once dictation has stopped). Unpacked builds say updates come from
+  the Store.
 
 ## Build and load the unpacked extension
 
@@ -73,6 +80,7 @@ Never ship it (`pnpm package` refuses it). Manual checks for real sites are in [
 | `src/offscreen/` | Offscreen document: microphone (`AudioWorklet`, 16 kHz) and the engine worker; clipboard copies |
 | `src/engine/` | Paxa PoopeyASR port (`paxa/`, from `infer.py`), model loading, pause detection |
 | `src/content/` | Finds the field, shows the bubble, types each phrase (`execCommand('insertText')`, so the page's undo works) |
+| `src/shared/notice.ts`, `update.ts` | Why dictation stopped (toolbar badge, hover title, popup) and the popup's update check |
 | `src/shared/text.ts` | Voice commands and tidying (spaces between phrases and between Thai and English, English capitals) |
 | `src/shared/cleanup/` | Rule-based cleanup of each phrase ([docs/cleanup.md](docs/cleanup.md)): rules, word lists, Thai numbers, sync storage, the medical term pack (`medical.ts`, generated `medical-data.ts`) |
 | `scripts/medical/` | Makes and measures the medical term pack from the model's own output ([README](scripts/medical/README.md)) |

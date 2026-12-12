@@ -7,9 +7,14 @@
  * in progress is dropped, and the microphone is released; the shortcut there starts a new session. A phrase that
  * cannot be delivered otherwise is never dropped: it is copied to the clipboard (with the session's other undelivered
  * phrases).
+ *
+ * The toolbar icon tells the state: a red badge while loading or listening, and after a stop that needs the user (no
+ * access to the page, microphone refused, engine error, text left on the clipboard) an amber "!" whose hover title
+ * says why; the popup says why and what to do, and opening it clears the notice (src/shared/notice.ts).
  */
 import type { ContentReply, EngineState, FromOffscreen, SwState, ToContent, ToOffscreen, ToSw } from '../shared/messages';
 import { autoThreads, loadSettings } from '../shared/settings';
+import { makeNotice, NOTICE_BADGE, noticeTitle, type Notice, type NoticeKind } from '../shared/notice';
 
 const OFFSCREEN = 'offscreen/offscreen.html';
 const SETUP = 'pages/setup.html';
@@ -29,16 +34,36 @@ interface Session {
 }
 let session: Session | undefined;
 let testLoadDelayMs = 0; // test builds only
-let lastError: string | undefined;
+/** why the last session stopped or a start failed, until the user has seen it in the popup */
+let notice: Notice | undefined;
+let restored = false;
 
-async function saveSession() { await chrome.storage.session.set({ session: session ?? null, lastError: lastError ?? null }); }
+async function saveSession() { await chrome.storage.session.set({ session: session ?? null, notice: notice ?? null }); }
 async function restoreSession() {
-  if (session) return session;
-  const got = await chrome.storage.session.get(['session', 'lastError']);
+  if (session || restored) return session;
+  const got = await chrome.storage.session.get(['session', 'notice']);
+  restored = true;
   session = (got.session as Session | null) ?? undefined;
-  lastError = (got.lastError as string | null) ?? undefined;
+  notice = (got.notice as Notice | null) ?? undefined;
   return session;
 }
+
+async function shortcut() {
+  try { return (await chrome.commands.getAll()).find((c) => c.name === 'toggle-dictation')?.shortcut ?? ''; } catch { return ''; }
+}
+
+/** Record why dictation stopped (or did not start) and show it on the icon. */
+async function tell(kind: NoticeKind, opts?: { detail?: string; count?: number }) {
+  notice = makeNotice(kind, await shortcut(), opts);
+  await saveSession(); paint();
+}
+
+async function clearNotice(kind?: NoticeKind) {
+  if (!notice || (kind && notice.kind !== kind)) return;
+  notice = undefined; await saveSession(); paint();
+}
+
+const stateNow = (): SwState => ({ ...(session ?? { state: 'idle' as const }), notice });
 
 async function hasOffscreen() {
   return (await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] })).length > 0;
@@ -74,15 +99,22 @@ async function deliver(m: ToContent): Promise<boolean> {
 async function copyUndelivered(text: string) {
   try { await toOffscreen({ to: 'offscreen', type: 'copy', text }); } catch { /* engine gone: nothing more we can do */ }
   if (session) { session.copied++; await saveSession(); }
-  // while listening the badge keeps showing that; finish() reports the copies
-  if (!session || (session.state !== 'listening' && session.state !== 'loading')) setBadge('error', 'Phut could not type some text and copied it: press Ctrl+V (⌘V) to paste it.');
+  // while a session runs finish() reports the copies; after it, each copy adds to the notice
+  else await tell('copied', { count: (notice?.kind === 'copied' ? notice.count ?? 0 : 0) + 1 });
 }
 
-function setBadge(state: EngineState, title?: string) {
-  const text = state === 'listening' ? '●' : state === 'loading' ? '…' : state === 'error' ? '!' : '';
-  void chrome.action.setBadgeBackgroundColor({ color: state === 'error' ? '#8a8a8a' : '#d93025' });
+/** The toolbar icon: a red badge while loading or listening; otherwise the notice, with an amber "!" if it needs the user. */
+function paint() {
+  const st = session?.state;
+  const [text, color, title] =
+    st === 'listening' ? ['●', '#d93025', 'Phut: listening (press the shortcut again to stop)']
+    : st === 'loading' ? ['…', '#d93025', 'Phut: loading the speech model']
+    : notice ? [notice.act ? '!' : '', NOTICE_BADGE, noticeTitle(notice)]
+    : ['', '#d93025', 'Phut: voice typing'];
+  void chrome.action.setBadgeBackgroundColor({ color });
+  void chrome.action.setBadgeTextColor({ color: '#ffffff' });
   void chrome.action.setBadgeText({ text });
-  void chrome.action.setTitle({ title: title ?? (state === 'listening' ? 'Phut: listening (press the shortcut again to stop)' : 'Phut: voice typing') });
+  void chrome.action.setTitle({ title });
 }
 
 /** inFrame: the focused element is a frame, so the focus is inside it (in a frame Phut cannot see, if no other says so) */
@@ -203,13 +235,12 @@ async function doStart(tabId: number, frameId?: number) {
   try {
     await chrome.scripting.executeScript({ target: { tabId, frameIds: [fid] }, files: ['content.js'] });
   } catch (err) {
-    lastError = `Phut cannot type on this page: ${(err as Error).message}`;
-    setBadge('error', lastError); await saveSession();
+    await tell('no-access', { detail: (err as Error).message });
     return;
   }
-  lastError = undefined;
+  notice = undefined;
   session = { id: Date.now(), tabId, frameId: fid, state: 'loading', attached: true, copied: 0 };
-  await saveSession(); setBadge('loading');
+  await saveSession(); paint();
   await deliver({ to: 'content', type: 'begin', session: session.id });
   const s = await loadSettings();
   await toOffscreen({ to: 'offscreen', type: 'start', pauseMs: s.pauseMs, threads: s.threads || autoThreads(), idleMinutes: s.idleMinutes, ...(__PHUT_E2E__ ? { loadDelayMs: testLoadDelayMs } : {}) });
@@ -235,9 +266,11 @@ async function finish() {
   clearTimeout(stopTimer); stopTimer = undefined;
   const s = session;
   if (s) await deliver({ to: 'content', type: 'end' });
-  session = undefined; await saveSession();
-  if (s?.copied) setBadge('error', `Phut copied ${s.copied} phrase(s) it could not type: press Ctrl+V (⌘V) to paste.`);
-  else setBadge('idle');
+  session = undefined;
+  // the clipboard matters most; then an error told during the session; a stop because the focus left needs no badge
+  if (s?.copied) await tell('copied', { count: s.copied });
+  else if (s?.leaving && !notice) await tell('left');
+  else { await saveSession(); paint(); }
   const f = finished; finished = undefined; f?.();
 }
 
@@ -290,9 +323,9 @@ async function fromOffscreen(m: FromOffscreen) {
         return;
       }
       session.state = m.state; session.detail = m.detail; await saveSession();
-      setBadge(m.state, m.state === 'error' ? m.detail : undefined);
+      if (m.state === 'error') await tell('engine', { detail: m.detail }); else paint();
       await deliver({ to: 'content', type: 'status', state: m.state, detail: m.state === 'loading' && m.total ? `Loading the speech model… ${Math.round((100 * (m.loaded ?? 0)) / m.total)}%` : m.detail });
-      if (m.state === 'error') { lastError = m.detail; void stop(); } // not awaited: `stopped` arrives through this same queue
+      if (m.state === 'error') void stop(); // not awaited: `stopped` arrives through this same queue
       return;
     case 'preview': await deliver({ to: 'content', type: 'preview', text: m.text, level: m.level }); return;
     case 'phrase':
@@ -308,7 +341,7 @@ async function fromOffscreen(m: FromOffscreen) {
     case 'stopped': if (session) await finish(); return;
     case 'mic-denied':
       await deliver({ to: 'content', type: 'status', state: 'error', detail: 'Phut needs the microphone. Allow it on the setup page.' });
-      lastError = 'Microphone not allowed';
+      await tell('mic-denied');
       await finish();
       void chrome.tabs.create({ url: SETUP });
       return;
@@ -323,7 +356,8 @@ async function fromOffscreen(m: FromOffscreen) {
 
 async function fromPage(m: ToSw, sender: chrome.runtime.MessageSender): Promise<unknown> {
   await restoreSession();
-  const fromContent = !!sender.tab;
+  // a content script runs in a web page; Phut's own pages may be in a tab too (the popup opened as a page)
+  const fromContent = !!sender.tab && !sender.url?.startsWith(chrome.runtime.getURL(''));
   if (fromContent && (sender.tab!.id !== session?.tabId || sender.frameId !== session?.frameId)) return undefined; // not the dictation frame
   if (!fromContent && !sender.url?.startsWith(chrome.runtime.getURL('pages/'))) return undefined;
   switch (m.type) {
@@ -331,13 +365,14 @@ async function fromPage(m: ToSw, sender: chrome.runtime.MessageSender): Promise<
       if (fromContent) return undefined;
       const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       await toggle(tab);
-      return session ?? (lastError ? { state: 'error', detail: lastError } : { state: 'idle' });
+      return stateNow();
     }
     case 'stop': await stop(); return undefined;
     case 'cancel': if (session) await toOffscreen({ to: 'offscreen', type: 'cancel' }); return undefined;
     case 'copy': if (fromContent && session) await copyUndelivered(m.text); return undefined;
     case 'focus-moved': if (fromContent) followSoon(); return undefined;
-    case 'get-state': return (session ?? (lastError ? { state: 'error', detail: lastError } : { state: 'idle' })) satisfies SwState;
+    case 'get-state': return stateNow();
+    case 'clear-notice': if (!fromContent) await clearNotice(m.kind); return undefined;
   }
 }
 

@@ -290,7 +290,8 @@ async function render(file, w, h, html, { alpha = false } = {}) {
   console.log(`${file}.png  ${w}x${h}`);
 }
 
-// store icon: the 112px rounded square of icon.svg drawn at 96x96, centred in 128x128 with transparent padding
+// store icon: the Web Store image guide's 96x96 artwork centred in 128x128 with 16px transparent padding. The
+// 112px mark of icon.svg is drawn at 96x96. (The toolbar's icon128.png keeps the 8px margin: scripts/icons.mjs.)
 await render('store-icon-128', 128, 128, `<style>html,body{margin:0;background:transparent}</style>
   <img src="data:image/svg+xml;base64,${Buffer.from(svg.replace('viewBox="0 0 128 128"', 'viewBox="8 8 112 112"')).toString('base64')}" width="96" height="96" style="display:block;margin:16px">`, { alpha: true });
 for (const [lang, t] of Object.entries(L)) {
