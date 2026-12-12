@@ -229,6 +229,8 @@ test('stops cleanly when the focus goes to a tab Phut may not type in; the short
   await c.waitForTimeout(3000);
   assert.equal(await ta(), left, 'text was typed after dictation stopped');
   assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '', 'text was copied instead of stopping cleanly');
+  // a normal stop: no badge, but the hover title says why it stopped
+  assert.match(await app.sw.evaluate(() => chrome.action.getTitle({})), /moved to a tab or frame where Phut may not type/);
   // the shortcut in another tab starts a new session in its focused field
   const b = await app.context.newPage();
   await b.goto(server.url + 'page.html');
@@ -268,4 +270,28 @@ test('stops cleanly when the focus goes into a frame Phut may not type in, and l
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'f', 'the focus was taken back from the frame');
   assert.equal(await frame.$eval('#x', (el) => el.value), '');
   await page.close(); foreign.close();
+});
+
+test('explains a page Phut cannot type in: a "!" badge and hover title, then the popup, which clears them', async () => {
+  const c = await app.context.newPage();
+  await c.goto('data:text/html,<textarea id="x"></textarea>');
+  await c.click('#x');
+  const tabId = await app.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+  await app.sw.evaluate((id) => globalThis.phut.start(id), tabId);
+  assert.equal(await app.sw.evaluate(() => chrome.action.getBadgeText({})), '!');
+  assert.match(await app.sw.evaluate(() => chrome.action.getTitle({})), /cannot type on this page.*Click into a text field/);
+  const popup = await app.context.newPage();
+  await popup.goto(`chrome-extension://${app.id}/pages/popup.html`);
+  await popup.waitForSelector('#notice:not([hidden])');
+  assert.match(await popup.textContent('#notice'), /cannot type on this page.*Click into a text field/s);
+  let cleared = false;
+  for (let i = 0; i < 20 && !cleared; i++) { await popup.waitForTimeout(100); cleared = (await app.sw.evaluate(() => chrome.action.getBadgeText({}))) === ''; }
+  assert.ok(cleared, 'the badge stayed after the popup explained it');
+  assert.equal(await app.sw.evaluate(() => chrome.action.getTitle({})), 'Phut: voice typing');
+  // an unpacked build: the version, and updates come from the Store
+  await popup.waitForFunction(() => document.getElementById('version').textContent !== '');
+  assert.match(await popup.textContent('#version'), /^Version \d+\.\d+\.\d+ \(development build\)$/);
+  assert.equal(await popup.isHidden('#checkUpdate'), true);
+  assert.match(await popup.textContent('#updateState'), /Chrome Web Store/);
+  await popup.close(); await c.close();
 });

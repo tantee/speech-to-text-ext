@@ -1,4 +1,5 @@
 /** Messages between the parts of the extension. Every message has a `to` so each listener can ignore the rest. */
+import type { Notice, NoticeKind } from './notice';
 
 export type EngineState = 'idle' | 'loading' | 'listening' | 'error';
 
@@ -44,9 +45,12 @@ export type ToSw =
   | { to: 'sw'; type: 'copy'; text: string }
   /** the dictation frame lost focus: find out where it went */
   | { to: 'sw'; type: 'focus-moved' }
-  | { to: 'sw'; type: 'get-state' };
+  | { to: 'sw'; type: 'get-state' }
+  /** the popup showed the notice, or the setup page fixed its cause (kind: clear only a notice of that kind) */
+  | { to: 'sw'; type: 'clear-notice'; kind?: NoticeKind };
 
-export interface SwState { state: EngineState; tabId?: number; frameId?: number; detail?: string }
+/** notice: why the last session stopped or a start failed, until the user has seen it */
+export interface SwState { state: EngineState; tabId?: number; frameId?: number; detail?: string; notice?: Notice }
 
 /** Field autocomplete tokens whose contents Phut never types or copies. */
 export const SENSITIVE_AUTOCOMPLETE = /\b(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp(-month|-year)?)\b/;

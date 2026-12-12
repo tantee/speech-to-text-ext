@@ -16,6 +16,9 @@ All notable changes to Phut. Versions follow `version` in `package.json`; a rele
   packs → Also near spellings…** turns it off. On the pack's test clips, terms right with a pack built from the other
   speed: 46.4% → 58.5% (drugs 57.8% → 86.2%); example sentences exactly right: 35 → 55 of 134; everyday text changed:
   still none ([docs/medical-terms.md](docs/medical-terms.md#near-spellings)).
+- The popup shows the installed version and **Check for updates** (`chrome.runtime.requestUpdateCheck`): up to date,
+  update ready (with a button to reload Phut, offered only when dictation is not running), or checked too recently.
+  Unpacked builds say updates come from the Chrome Web Store.
 
 ### Fixed
 
@@ -23,6 +26,13 @@ All notable changes to Phut. Versions follow `version` in `package.json`; a rele
   บีทีเอส, ยูเอชที and ไอโอดิน no longer become "SC แอสเสท", "BT เอส", "U/A ชที", "I/O ดิน".
 - Tests: the end-to-end spacing test waits for the phrase from a whole loop of the clip and checks the spacing,
   not the model's spelling of the first Thai word.
+- The toolbar icon fills its square like other toolbar icons: the 16 px and 32 px icons are drawn edge to edge, the
+  48 px and 128 px icons keep Chrome's small transparent margin (8 px at 128 px), with a tighter corner and a larger
+  microphone. No white background. The Web Store listing icon keeps the Store guide's 96 px artwork in a 128 px canvas.
+- The **!** on the toolbar icon explains itself. It now appears only when you must act (Phut cannot get into the page,
+  the microphone is not allowed, the speech model failed, phrases were copied instead of typed), in amber; hovering
+  the icon tells the reason, and the popup says what to do and clears it. A stop because the focus moved to a tab Phut
+  may not type in leaves no badge, only a hover title. Allowing the microphone on the setup page clears its notice.
 
 ## 0.3.1
 
