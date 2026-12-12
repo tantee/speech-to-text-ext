@@ -5,8 +5,10 @@ For doctors and nurses who dictate notes in Thai mixed with English medical term
 often in Thai letters or a mix ("ไฮเปอร์เทนtion"). This pack puts the note's spelling back, and writes vital signs
 and doses the way a note does.
 
-It is **off by default**, so nobody else's text is affected. Turn it on in **Settings → Cleanup → Rule packs →
-Medical terms, Thai/English**. Like the other cleanup rules it runs on your computer, with no AI model and no network,
+It is **on by default** (since 0.4.1). To turn it off, uncheck **Settings → Cleanup → Rule packs → Medical terms,
+Thai/English**; a choice you saved is kept across updates. The pack never changes an everyday Thai word (see
+[Near spellings](#near-spellings)), but it does write English for spelled-out abbreviations and clinical words
+("ไอซียู" → ICU) and turns off "โคลอน" as spoken punctuation, so turn it off if you do not write clinical notes. Like the other cleanup rules it runs on your computer, with no AI model and no network,
 and **Alt+Shift+Z** (⌥⇧Z) types the last phrase the way it was heard.
 
 ## What it does
@@ -63,7 +65,7 @@ How it works (`src/shared/cleanup/sound.ts` and `compileNear` in `medical.ts`):
 - A span of the text matches when its key is a term's key, or **one letter off for keys of 6 or more, two for 10 or
   more**, starting with the same sound. The closest match wins.
 - **Only drugs and clinical words.** Abbreviations (CBC, BP) and keys shorter than 5 never match by sound: two or
-  three letters said in Thai sound like too many other things.
+  three letters said in Thai sound like too many other things. Abbreviations have their own near matching, below.
 - **Whole words, as the exact list.** A span starts and ends where the browser's Thai word breaker puts a word edge
   (or, at the end, where it glued the term's last letter to the next word: "เมดฟอมิน|วัน").
 - **Dictionary words stay.** A span the word breaker keeps as one word of its Thai dictionary ("เสพติด") is never
@@ -73,6 +75,13 @@ How it works (`src/shared/cleanup/sound.ts` and `compileNear` in `medical.ts`):
   inside them. On the pack's guard sentences and 20,000 made-up runs of frequent words, near matching changed no
   everyday text (see [Accuracy](#accuracy)).
 - It adds under a millisecond to a long phrase.
+
+**Abbreviations said letter by letter.** An abbreviation of three letters or more is also found when the model spells
+its letter names another way: tone marks ignored (ซีบีซี่), the last letter's vowel cut short (ซีบีซ), and the
+spellings the model writes for a letter's name, including a misheard ข for ซ (ขีบีซี, สีบีสี → CBC; เอซีแอลเอส →
+ACLS). The letters must read as an abbreviation of the list and start and end at word edges; never inside an
+everyday word. Part of the near-spellings switch (`compileLetters` in `medical.ts`). On the 139,474 words of
+`everyday-th.txt` it changed only spelled-out abbreviations (ไอซียู, เอชไอวี, โอพีดี…).
 
 ### Formats
 

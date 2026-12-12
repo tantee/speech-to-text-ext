@@ -17,7 +17,7 @@ After a phrase the cleanup changed, <kbd id="restoreKey">Alt+Shift+Z</kbd> types
 <div id="rules"></div>
 <label class="row">Digits for Thai numbers<select id="digits"><option value="arabic">Arabic (35)</option><option value="thai">Thai (๓๕)</option></select></label>
 <h3>Rule packs</h3>
-<p class="muted">Extra rules for one kind of writing, off until you turn them on. <a href="https://github.com/tantee/speech-to-text-ext/blob/main/docs/medical-terms.md">Medical terms</a>: English clinical words, abbreviations and drug names said in Thai, written as a Thai hospital note writes them, with BP, temperature, pulse and dose formats.</p>
+<p class="muted">Extra rules for one kind of writing; turn off the ones you do not need. <a href="https://github.com/tantee/speech-to-text-ext/blob/main/docs/medical-terms.md">Medical terms</a>: English clinical words, abbreviations and drug names said in Thai, written as a Thai hospital note writes them, with BP, temperature, pulse and dose formats. On by default.</p>
 <div id="packs"></div>
 <h3>My replacements</h3>
 <p class="muted">Run after the built-in fixes. <b>Whole word</b> in Thai means the match does not split a syllable, since Thai has no spaces between words. With <b>Regex</b>, <i>Find</i> is a JavaScript regular expression and <i>Replace</i> may use $1.</p>
@@ -27,6 +27,7 @@ After a phrase the cleanup changed, <kbd id="restoreKey">Alt+Shift+Z</kbd> types
 <h3>Try it</h3>
 <label class="col">Type what the speech model might write<input type="text" id="tryIn" placeholder="เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน comma ok"></label>
 <p class="tryOut" id="tryOut" aria-live="polite"></p>
+<p class="muted" id="tryHint" aria-live="polite"></p>
 <h2>Microphone</h2>
 <p><a href="setup.html">Set up or check the microphone</a></p>
 <footer>Speech recognition: <a href="https://huggingface.co/paxalabs/paxa-poopeyasr-50m">Paxa PoopeyASR by Paxa Labs</a>, CC BY-SA 4.0 · <a href="about.html">About &amp; licences</a></footer>

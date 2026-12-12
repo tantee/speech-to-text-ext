@@ -24,6 +24,9 @@ export function phraseText(raw: string, before: string, p: Prepared | CleanupCon
   if (!p) return { text: plain };
   const prepared = 'compiled' in p ? p : prepareConfig(p);
   const { rules } = prepared.config;
-  const text = tidy(cleanPhrase(raw, prepared), before, { space: rules.spacing, capitalize: rules.capitalize });
+  // A phrase said in Thai is a Thai sentence: an English word the cleanup wrote in place of a Thai one keeps its own
+  // case ("พาราเซตามอล" -> "paracetamol", not "Paracetamol"). One said in English gets its sentence capital.
+  const startCapital = !/^\s*[\u0E00-\u0E7F]/.test(raw);
+  const text = tidy(cleanPhrase(raw, prepared), before, { space: rules.spacing, capitalize: rules.capitalize, startCapital });
   return text === plain ? { text } : { text, original: plain };
 }

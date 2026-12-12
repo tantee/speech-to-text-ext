@@ -235,9 +235,10 @@ describe('the whole pipeline', () => {
     expect(run(s)).toBe(run(s));
   });
 
-  it('is fast: well under a millisecond a phrase', () => {
-    const c = { ...DEFAULT_CLEANUP, user: Array.from({ length: 50 }, (_, i) => ({ find: `word${i}`, replace: `W${i}` })) };
-    const phrases = ['เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน', 'um the the build failed full stop we need a fix', 'ประชุมวันที่ห้ามกราคมสิบสี่นาฬิกาสามสิบนาที', 'ทำไมเราถึงต้องให้ความสำคัญกับเรื่อง sustainability กันอย่างเร่งด่วน'.repeat(3)];
+  const phrases = ['เอ่อ ผม ผม ใช้กิตฮับมาสามสิบห้าวัน', 'um the the build failed full stop we need a fix', 'ประชุมวันที่ห้ามกราคมสิบสี่นาฬิกาสามสิบนาที', 'ทำไมเราถึงต้องให้ความสำคัญกับเรื่อง sustainability กันอย่างเร่งด่วน'.repeat(3)];
+  const user = Array.from({ length: 50 }, (_, i) => ({ find: `word${i}`, replace: `W${i}` }));
+  /** the median time a phrase of ten runs, so one slow moment on a shared CI runner does not fail it */
+  const median = (c: CleanupConfig) => {
     for (let i = 0; i < 100; i++) cleanPhrase(phrases[i % phrases.length], c); // warm up
     const runs: number[] = [];
     for (let r = 0; r < 10; r++) {
@@ -245,8 +246,16 @@ describe('the whole pipeline', () => {
       for (let i = 0; i < 100; i++) cleanPhrase(phrases[i % phrases.length], c);
       runs.push((performance.now() - t0) / 100);
     }
-    // the median of ten runs, so one slow moment on a shared CI runner does not fail it
-    expect(runs.sort((a, b) => a - b)[5]).toBeLessThan(1);
+    return runs.sort((a, b) => a - b)[5];
+  };
+
+  it('is fast: the built-in rules well under a millisecond a phrase', () => {
+    // without the medical pack, whose near spellings take most of the time (its own budget: test/medical.test.ts)
+    expect(median({ ...DEFAULT_CLEANUP, rules: { ...DEFAULT_CLEANUP.rules, medical: false }, user })).toBeLessThan(1);
+  });
+
+  it('is fast with the defaults (medical pack on): a few milliseconds a phrase at most', () => {
+    expect(median({ ...DEFAULT_CLEANUP, user })).toBeLessThan(5);
   });
 });
 

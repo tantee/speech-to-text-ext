@@ -7,6 +7,7 @@ import * as ort from 'onnxruntime-web/wasm';
 import { loadPaxa } from '../engine/load';
 import type { PaxaModel, PaxaStream } from '../engine/paxa/paxa';
 import { PauseDetector } from '../engine/vad';
+import { keepPhrase } from '../shared/hesitation';
 
 export type WorkerIn =
   | { type: 'load'; threads: number }
@@ -50,8 +51,11 @@ self.onmessage = (e: MessageEvent<WorkerIn>) => {
 async function commit() {
   if (!stream || !model) return;
   const s = stream; stream = model.stream(); lastPreview = '';
+  const voicedMs = vad.voicedMs;
   const text = (await s.finish()).text.trim();
-  if (text) post({ type: 'phrase', text });
+  // a phrase that is only "อ่ อ อ่" or "อืม", or a letter or two from almost no speech (a click, a breath) is not typed
+  if (keepPhrase(text, voicedMs)) post({ type: 'phrase', text });
+  else post({ type: 'preview', text: '', level: 0 });
 }
 
 async function handle(msg: WorkerIn) {

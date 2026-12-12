@@ -72,7 +72,7 @@ A bare array of rules (`[{ "find": …, "replace": … }]`) imports too.
 
 Removed only when said as a separate word: the whole phrase, or between spaces. Drawn-out forms count (“อืมมม”,
 “ummm”). Thai is written without spaces, so a hesitation joined to other Thai letters is never touched: “อ่าน” keeps
-its “อ่า”. The list: เอ่อ, เออ, อ่า, อ้า, อืม, อึม, อึ, เอิ่ม, uh, um, uhm, er, erm, hmm, mm.
+its “อ่า”. The list: เอ่อ, เออ, อ่า, อ้า, อืม, อึม, อึ, เอิ่ม, a bare อ (อ, อ่, อ้: what the speech model writes for a breath or a click), uh, um, uhm, er, erm, hmm, mm.
 
 “แบบว่า” (“like”) is also an ordinary phrase (“the kind that”), so it, “you know” and “I mean” are a separate rule that
 is off unless you turn it on.
@@ -147,7 +147,8 @@ the field, and “I” for a lone “i” (“i'm” → “I'm”). Turning thi
 
 ## Rule packs
 
-Extra rules for one kind of writing, off until you turn them on under **Rule packs** in the settings.
+Extra rules for one kind of writing, under **Rule packs** in the settings. The medical pack is on by default (since
+0.4.1); turn it off there if you do not write clinical notes.
 
 - **Medical terms, Thai/English**: clinical abbreviations, English medical words and drug names said in Thai, written
   as a Thai hospital note writes them, and formats for BP, temperature, pulse and doses. Its term list runs right

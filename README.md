@@ -25,7 +25,7 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
   words (กิตฮับ → GitHub), spacing and capitals. No AI model: fixed rules you can turn off one by one, plus your own
   replacements, in **Settings → Cleanup**. **Alt+Shift+Z** (⌥⇧Z) types the last cleaned-up phrase as it was heard.
   See [docs/cleanup.md](docs/cleanup.md).
-- **Medical terms** (off by default; Settings → Cleanup → Rule packs): for Thai hospital notes. English clinical words,
+- **Medical terms** (on by default; Settings → Cleanup → Rule packs turns it off): for Thai hospital notes. English clinical words,
   abbreviations and drug names said in Thai are written as a note writes them (ซีบีซี → CBC, ไฮเปอร์เทนชั่น →
   hypertension, พาราเซตามอล → paracetamol), with BP, temperature, pulse and dose formats (บีพีหนึ่งร้อยยี่สิบทับแปดสิบ
   → BP 120/80, อุณหภูมิสามสิบแปดจุดห้าองศา → T 38.5 °C, ห้าร้อยมิลลิกรัม → 500 mg). Built from what the speech model
