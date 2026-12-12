@@ -33,11 +33,38 @@ function wordEdges(s: string): Set<number> | null {
  * A term as a whole word. Like wordPattern, except that a Latin edge may touch Thai: the model glues the Latin it
  * writes to the Thai around it ("bpหนึ่งร้อย", "ส่งcbc").
  */
-function termPattern(find: string): string {
-  const latin = /[A-Za-z0-9]/;
-  const pre = latin.test(find[0]) ? '(?<![A-Za-z0-9_])' : `(?<![${THAI_LEADING}])`;
-  const post = latin.test(find[find.length - 1]) ? '(?![A-Za-z0-9_])' : `(?![${THAI_DEPENDENT}])`;
-  return `${pre}${esc(find)}${post}`;
+const LATIN = /[A-Za-z0-9]/;
+const edgeAfter = (last: string) => (LATIN.test(last) ? '(?![A-Za-z0-9_])' : `(?![${THAI_DEPENDENT}])`);
+
+interface Trie { next: Map<string, Trie>; end: boolean }
+
+/** A trie of the spellings as a regular expression: one branch per letter, not one per spelling, so it stays fast. */
+function trieSource(t: Trie, last: string): string {
+  const kids = [...t.next].map(([c, sub]) => (c === ' ' ? '\\s+' : esc(c)) + trieSource(sub, c));
+  // longer spellings first, then this one ending here, at a word edge
+  if (t.end) kids.push(edgeAfter(last));
+  return kids.length === 1 ? kids[0] : `(?:${kids.join('|')})`;
+}
+
+/**
+ * All spellings as one regular expression, whole words only, longest first: the same matches as an alternation of
+ * every spelling sorted longest first, without trying 1,000 branches at every position. A spelling starting with a
+ * Latin letter must not follow one; one starting with Thai must not follow a leading vowel.
+ */
+function termsSource(finds: Iterable<string>): string {
+  const roots = { latin: { next: new Map(), end: false } as Trie, thai: { next: new Map(), end: false } as Trie };
+  for (const f of finds) {
+    let t = LATIN.test(f[0]) ? roots.latin : roots.thai;
+    for (const c of f) {
+      if (!t.next.has(c)) t.next.set(c, { next: new Map(), end: false });
+      t = t.next.get(c)!;
+    }
+    t.end = true;
+  }
+  const parts: string[] = [];
+  if (roots.latin.next.size) parts.push(`(?<![A-Za-z0-9_])${trieSource(roots.latin, '')}`);
+  if (roots.thai.next.size) parts.push(`(?<![${THAI_LEADING}])${trieSource(roots.thai, '')}`);
+  return parts.join('|');
 }
 
 const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
@@ -49,10 +76,7 @@ const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 export function compileTerms(list: readonly (readonly [string, string])[]): (s: string) => string {
   const map = new Map(list.map(([find, written]) => [key(find), written]));
   if (!map.size) return (s) => s;
-  const re = new RegExp(
-    [...new Set(list.map(([f]) => f))].sort((a, b) => b.length - a.length).map((f) => termPattern(f).replace(/ /g, '\\s+')).join('|'),
-    'giu',
-  );
+  const re = new RegExp(termsSource(map.keys()), 'giu');
   return (s) => {
     let edges: Set<number> | null | undefined;
     return s.replace(re, (m: string, off: number) => {

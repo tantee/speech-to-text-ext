@@ -176,10 +176,17 @@ describe('medical pack: data and helpers', () => {
   });
 
   it('is fast enough for every phrase', () => {
+    // About 0.15 ms a phrase on a laptop. The budget is loose because shared CI runners are slow and noisy: this
+    // catches a pack that became many times slower (a regular expression that backtracks), not a few percent.
     const raw = 'ส่งซีบีซี บียูเอ็น ครีเอตินีน พาราเซตามอลห้าร้อยมิลลิกรัม บีพีหนึ่งร้อยยี่สิบทับแปดสิบ อุณหภูมิสามสิบแปดจุดห้าองศา';
-    cleanPhrase(raw, on);
-    const t0 = performance.now();
-    for (let i = 0; i < 100; i++) cleanPhrase(raw, on);
-    expect((performance.now() - t0) / 100).toBeLessThan(5);
+    for (let i = 0; i < 50; i++) cleanPhrase(raw, on); // warm up: compile the regular expressions, let the JIT settle
+    const runs: number[] = [];
+    for (let r = 0; r < 15; r++) {
+      const t0 = performance.now();
+      for (let i = 0; i < 20; i++) cleanPhrase(raw, on);
+      runs.push((performance.now() - t0) / 20);
+    }
+    const median = runs.sort((a, b) => a - b)[Math.floor(runs.length / 2)];
+    expect(median).toBeLessThan(20);
   });
 });

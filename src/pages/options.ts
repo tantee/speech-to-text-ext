@@ -101,6 +101,7 @@ void (async () => {
   cleanup = await loadCleanup();
   renderRules(); renderUser();
   $('tryIn').oninput = renderTry;
+  renderTry(); // text typed while the settings were loading
   $('addRule').onclick = () => {
     cleanup.user.push({ find: '', replace: '' });
     renderUser();
