@@ -2,6 +2,24 @@
 
 All notable changes to Phut. Versions follow `version` in `package.json`; a release is the tag `vX.Y.Z`.
 
+## 0.3.0
+
+### Added
+
+- **Medical terms, Thai/English**: an optional rule pack for Thai hospital notes, off by default, turned on in
+  **Settings → Cleanup → Rule packs** ([docs/medical-terms.md](docs/medical-terms.md)). About 400 English clinical
+  words, letter abbreviations and drug names said in Thai are written as a note writes them (ซีบีซี → CBC,
+  ไฮเปอร์เทนชั่น → hypertension, พาราเซตามอล → paracetamol), including the misspellings the speech model really
+  writes for them. Formats for vital signs and doses: BP 120/80, T 38.5 °C, PR 88/min, RR 20/min, 500 mg, 1000 mL,
+  8 units, 3 L/min, and number words after ครั้งละ, วันละ and ทุก as digits. Whole words only; spellings that are
+  everyday Thai or English words are left out.
+- `scripts/medical/`: makes the pack from the model's own output (the macOS Thai voice speaks each term, the
+  extension's model hears it) and measures it (`scripts/medical/REPORT.md`).
+
+### Changed
+
+- With the medical pack on, “โคลอน” is typed as the word (the colon, the bowel) instead of “:”.
+
 ## 0.2.0
 
 ### Added

@@ -8,9 +8,11 @@
 import {
   ASR_FIXES, DOUBLES_OK, FILLER_PHRASES, FILLERS, LITERAL_DROP, LITERAL_KEEP, SPOKEN_MARKS, THAI_STUTTER, type Mark,
 } from './data';
-import { thaiNumbers, type DigitStyle } from './numbers';
+import { MEDICAL_NUMBERS, MEDICAL_PUNCTUATION_OFF, medicalFormat, medicalTerms } from './medical';
+import { thaiNumbers, type DigitStyle, type NumberContext } from './numbers';
+import { THAI_DEPENDENT, THAI_LEADING, esc, wordPattern } from './words';
 
-export type RuleId = 'asrFixes' | 'userRules' | 'fillers' | 'fillerPhrases' | 'repeats' | 'numbers' | 'punctuation' | 'spacing' | 'capitalize';
+export type RuleId = 'asrFixes' | 'userRules' | 'fillers' | 'fillerPhrases' | 'repeats' | 'numbers' | 'punctuation' | 'spacing' | 'capitalize' | 'medical';
 
 /** A replacement the user added in the settings page. */
 export interface UserRule {
@@ -32,8 +34,11 @@ export interface CleanupConfig {
   user: UserRule[];
 }
 
-/** The fixed order the rules run in, with their labels and defaults for the settings page. */
-export const RULES: { id: RuleId; label: string; on: boolean }[] = [
+/**
+ * The rules with their labels and defaults for the settings page, in the order they run. A rule pack (`pack`) is a set
+ * of extra rules for one kind of writing, off by default; cleanPhrase runs its parts where they belong among the rules.
+ */
+export const RULES: { id: RuleId; label: string; on: boolean; pack?: boolean }[] = [
   { id: 'asrFixes', label: 'Fix common misrecognitions and tech words (กิตฮับ → GitHub, เจสัน → JSON)', on: true },
   { id: 'userRules', label: 'My replacements (below)', on: true },
   { id: 'fillers', label: 'Remove hesitations said on their own (เอ่อ, อืม, อ่า, uh, um)', on: true },
@@ -43,6 +48,7 @@ export const RULES: { id: RuleId; label: string; on: boolean }[] = [
   { id: 'punctuation', label: 'Spoken punctuation inside a phrase (“comma”, “จุด”, “ขึ้นบรรทัดใหม่”); “literal comma” types the word', on: true },
   { id: 'spacing', label: 'Spacing: one space between Thai and English or digits, no stray spaces in Thai', on: true },
   { id: 'capitalize', label: 'Capital letter at the start of English sentences', on: true },
+  { id: 'medical', label: 'Medical terms, Thai/English: ซีบีซี → CBC, พาราเซตามอล → paracetamol, บีพี 120 ทับ 80 → BP 120/80, ห้าร้อยมิลลิกรัม → 500 mg', on: false, pack: true },
 ];
 
 export const DEFAULT_CLEANUP: CleanupConfig = {
@@ -53,25 +59,6 @@ export const DEFAULT_CLEANUP: CleanupConfig = {
 
 // ---------------------------------------------------------------------------------------------------------------
 // helpers
-
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LATIN_OR_DIGIT = /[A-Za-z0-9]/;
-/** Thai vowels and marks that belong to the letter before them */
-const THAI_DEPENDENT = '\\u0E30-\\u0E3A\\u0E47-\\u0E4E';
-/** Thai vowels written before their consonant */
-const THAI_LEADING = '\\u0E40-\\u0E44';
-
-/**
- * A pattern for `find` as a whole word. Thai is written without spaces, so at a Thai edge "whole word" can only mean
- * "does not split a syllable": no vowel or mark that belongs to the letter on the other side. At a Latin or digit
- * edge it means what it means in English: no letter or digit on the other side.
- */
-function wordPattern(find: string): string {
-  const head = find[0], tail = find[find.length - 1];
-  const pre = LATIN_OR_DIGIT.test(head) ? '(?<![\\p{L}\\p{N}_])' : `(?<![${THAI_LEADING}])`;
-  const post = LATIN_OR_DIGIT.test(tail) ? '(?![\\p{L}\\p{N}_])' : `(?![${THAI_DEPENDENT}])`;
-  return `${pre}${esc(find)}${post}`;
-}
 
 /** Built-in fixes as one regular expression, longest first so the longer spelling wins. */
 const ASR_MAP = new Map(ASR_FIXES.map(([f, r]) => [f.toLowerCase(), r]));
@@ -157,7 +144,7 @@ export function repeats(s: string): string {
 }
 
 /** Rule: Thai number words to digits (numbers.ts). */
-export const numbers = (s: string, digits: DigitStyle) => thaiNumbers(s, digits);
+export const numbers = (s: string, digits: DigitStyle, extra?: NumberContext) => thaiNumbers(s, digits, extra);
 
 const markKey = (w: string) => w.toLowerCase();
 const MARKS = new Map<string, Mark>(SPOKEN_MARKS.flatMap(([ws, m]) => ws.map((w) => [markKey(w), m] as [string, Mark])));
@@ -167,14 +154,15 @@ const MAX_MARK_WORDS = Math.max(...SPOKEN_MARKS.flatMap(([ws]) => ws.map((w) => 
  * Rule: punctuation said as its own word inside a phrase. "hello comma world" -> "hello, world". A word said right
  * after "literal" is typed as the word ("literal comma" -> "comma"); after "คำว่า" or "word" both words stay.
  */
-export function punctuation(s: string): string {
+export function punctuation(s: string, off: readonly string[] = []): string {
   const w = words(s.replace(/\n/g, ' \n '));
   type Piece = { text: string; left: boolean; right: boolean };
   const out: Piece[] = [];
   for (let i = 0; i < w.length;) {
     let hit: { mark: Mark; n: number } | undefined;
     for (let n = Math.min(MAX_MARK_WORDS, w.length - i); n >= 1 && !hit; n--) {
-      const m = MARKS.get(markKey(w.slice(i, i + n).join(' ')));
+      const said = markKey(w.slice(i, i + n).join(' '));
+      const m = off.includes(said) ? undefined : MARKS.get(said);
       if (m) hit = { mark: m, n };
     }
     const prev = out[out.length - 1];
@@ -240,11 +228,13 @@ export function cleanPhrase(text: string, p: Prepared | CleanupConfig): string {
   let s = squeeze(text);
   if (on.asrFixes) s = asrFixes(s);
   if (on.userRules && c.user.length) s = userRules(s, c.user, compiled);
+  if (on.medical) s = medicalTerms(s);
   if (on.fillers) s = fillers(s);
   if (on.fillerPhrases) s = fillerPhrases(s);
   if (on.repeats) s = repeats(s);
-  if (on.numbers) s = numbers(s, c.digits);
-  if (on.punctuation) s = punctuation(s);
+  if (on.numbers) s = numbers(s, c.digits, on.medical ? MEDICAL_NUMBERS : undefined);
+  if (on.medical) s = medicalFormat(s);
+  if (on.punctuation) s = punctuation(s, on.medical ? MEDICAL_PUNCTUATION_OFF : []);
   if (on.spacing) s = spacing(s);
   if (on.capitalize) s = capitalize(s);
   return squeeze(s);

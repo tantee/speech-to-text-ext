@@ -145,6 +145,15 @@ phrases. ๆ and ฯ stay attached to their word. Turning this off also turns of
 A capital after `.`, `?`, `!` or a new line inside the phrase, at the start of the phrase when it starts a sentence in
 the field, and “I” for a lone “i” (“i'm” → “I'm”). Turning this off leaves case as the model wrote it (lowercase).
 
+## Rule packs
+
+Extra rules for one kind of writing, off until you turn them on under **Rule packs** in the settings.
+
+- **Medical terms, Thai/English**: clinical abbreviations, English medical words and drug names said in Thai, written
+  as a Thai hospital note writes them, and formats for BP, temperature, pulse and doses. Its term list runs right
+  after your replacements (so yours win); its formats run right after Thai numbers. With it on, “โคลอน” is the word,
+  not “:”. See [medical-terms.md](medical-terms.md).
+
 ## For developers
 
 - `src/shared/cleanup/rules.ts`: the rules (pure functions) and `cleanPhrase`, which runs them in order.
@@ -152,5 +161,7 @@ the field, and “I” for a lone “i” (“i'm” → “I'm”). Turning thi
 - `src/shared/cleanup/numbers.ts`: Thai numbers, dates and times.
 - `src/shared/cleanup/storage.ts`: sync storage, import and export.
 - `src/shared/cleanup/index.ts`: `phraseText`, the one call the content script makes for a phrase.
+- `src/shared/cleanup/medical.ts` and the generated `medical-data.ts`: the medical term pack (`scripts/medical/`).
+- `src/shared/cleanup/words.ts`: whole-word matching shared by the rules and the packs.
 - `src/content/cleanup-undo.ts`: the Alt+Shift+Z restore.
 - `test/cleanup.test.ts`: each rule with Thai and English cases, cases that must not change, order, speed.

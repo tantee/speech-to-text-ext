@@ -12,6 +12,19 @@ import { NOT_NUMBER_AFTER, NUMBER_AFTER, NUMBER_BEFORE, THAI_DIGITS, THAI_MONTHS
 
 export type DigitStyle = 'arabic' | 'thai';
 
+/**
+ * More words that make a lone number word a number, from a rule pack (the medical pack adds units and dose words:
+ * "ห้ามิลลิกรัม" -> "5มิลลิกรัม", "ครั้งละสองเม็ด" -> "ครั้งละ2เม็ด"). A word in `after` also wins over NOT_NUMBER_AFTER,
+ * as a month name does.
+ */
+export interface NumberContext {
+  before: readonly string[];
+  after: readonly string[];
+  /** a space between a Latin letter and the digits written right after it ("dtxหกสิบ" -> "dtx 60") */
+  latinGap?: boolean;
+}
+const NO_CONTEXT: NumberContext = { before: [], after: [] };
+
 type Tok =
   | { k: 'digit'; v: number }
   | { k: 'place'; v: number }
@@ -38,7 +51,7 @@ const endsWithAny = (s: string, list: readonly string[]) => list.some((w) => s.e
 const skipSpace = (s: string, i: number) => (s[i] === ' ' ? i + 1 : i);
 
 /** The number words starting at `i`, each with where it ends. Stops at a word that is really part of another word. */
-function lex(s: string, i: number): { tok: Tok; word: string; end: number }[] {
+function lex(s: string, i: number, after: readonly string[] = []): { tok: Tok; word: string; end: number }[] {
   const out: { tok: Tok; word: string; end: number }[] = [];
   let p = i;
   for (;;) {
@@ -46,7 +59,7 @@ function lex(s: string, i: number): { tok: Tok; word: string; end: number }[] {
     if (!hit) break;
     const [word, tok] = hit, end = p + word.length, rest = s.slice(end);
     if (DEPENDENT.test(rest)) break;
-    if (!startsWithAny(rest, THAI_MONTHS) && startsWithAny(rest, NOT_NUMBER_AFTER[word] ?? [])) break;
+    if (!startsWithAny(rest, THAI_MONTHS) && !startsWithAny(rest, after) && startsWithAny(rest, NOT_NUMBER_AFTER[word] ?? [])) break;
     out.push({ tok, word, end });
     p = end;
   }
@@ -132,8 +145,8 @@ function value(toks: Tok[]): string | null {
  * where the run ends: a run that is not one clean number is left alone as a whole, never converted in part
  * ("หนึ่งร้อยห้า" is not "100ห้า").
  */
-function numberAt(s: string, i: number): { found: Found | null; skip: number } {
-  const lx = lex(s, i);
+function numberAt(s: string, i: number, after: readonly string[]): { found: Found | null; skip: number } {
+  const lx = lex(s, i, after);
   if (!lx.length) return { found: null, skip: i + 1 };
   const tries = lx[lx.length - 1].tok.k === 'point' ? [lx.length - 1] : [lx.length];
   for (const k of tries) {
@@ -145,19 +158,22 @@ function numberAt(s: string, i: number): { found: Found | null; skip: number } {
 }
 
 /** Convert the Thai number words in `s`. Pure: the same input always gives the same output. */
-export function thaiNumbers(s: string, style: DigitStyle = 'arabic'): string {
+export function thaiNumbers(s: string, style: DigitStyle = 'arabic', extra: NumberContext = NO_CONTEXT): string {
   let out = '', i = 0;
   while (i < s.length) {
     if (!FIRST.has(s[i]) || (i > 0 && LEADING.test(s[i - 1]))) { out += s[i++]; continue; }
-    const { found: n, skip } = numberAt(s, i);
+    const { found: n, skip } = numberAt(s, i, extra.after);
     const before = out.replace(/ $/, ''), after = n ? s.slice(skipSpace(s, n.end)) : '';
-    if (!n || (n.words < 2 && !endsWithAny(before, NUMBER_BEFORE) && !startsWithAny(after, NUMBER_AFTER))) {
+    const lone = !endsWithAny(before, NUMBER_BEFORE) && !startsWithAny(after, NUMBER_AFTER)
+      && !endsWithAny(before, extra.before) && !startsWithAny(after, extra.after);
+    if (!n || (n.words < 2 && lone)) {
       out += s.slice(i, skip); i = skip; continue;
     }
     let text = toStyle(n.text, style), end = n.end;
     const percentAfter = /^เปอร์เซ็นต์?/.exec(after);
     if (percentAfter) { text += '%'; end = skipSpace(s, n.end) + percentAfter[0].length; }
     else if (before.endsWith('ร้อยละ')) { out = before.slice(0, -'ร้อยละ'.length); text += '%'; }
+    if (extra.latinGap && /[A-Za-z]$/.test(out)) out += ' ';
     out += text;
     i = end;
   }

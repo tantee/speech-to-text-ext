@@ -25,6 +25,11 @@ Paxa Labs. Design: [docs/design/proposal.md](docs/design/proposal.md); engine me
   words (กิตฮับ → GitHub), spacing and capitals. No AI model: fixed rules you can turn off one by one, plus your own
   replacements, in **Settings → Cleanup**. **Alt+Shift+Z** (⌥⇧Z) types the last cleaned-up phrase as it was heard.
   See [docs/cleanup.md](docs/cleanup.md).
+- **Medical terms** (off by default; Settings → Cleanup → Rule packs): for Thai hospital notes. English clinical words,
+  abbreviations and drug names said in Thai are written as a note writes them (ซีบีซี → CBC, ไฮเปอร์เทนชั่น →
+  hypertension, พาราเซตามอล → paracetamol), with BP, temperature, pulse and dose formats (บีพีหนึ่งร้อยยี่สิบทับแปดสิบ
+  → BP 120/80, อุณหภูมิสามสิบแปดจุดห้าองศา → T 38.5 °C, ห้าร้อยมิลลิกรัม → 500 mg). Built from what the speech model
+  really writes for a few hundred terms. See [docs/medical-terms.md](docs/medical-terms.md).
 - Where it cannot type (chrome:// pages, the Web Store, the PDF viewer, fields in frames from another site), the text
   is copied so you can paste it.
 
@@ -56,6 +61,8 @@ benchmarks, a slow-load switch) so tests can drive dictation without a key press
 Never ship it (`pnpm package` refuses it). Manual checks for real sites are in [docs/testing.md](docs/testing.md).
 `test/paxa.test.ts` compares the engine with Paxa's `infer.py` when `PAXA_ONNX_DIR` and `PAXA_REF_DIR` are set.
 `node scripts/m0-measure.mjs <dir of 16 kHz WAVs>` (after `PHUT_E2E=1 pnpm build`) measures load time, memory and speed.
+`pnpm medical` (macOS) rebuilds the medical term pack from the model's own output and re-measures it
+([scripts/medical/README.md](scripts/medical/README.md)).
 
 ## How it works
 
@@ -66,7 +73,8 @@ Never ship it (`pnpm package` refuses it). Manual checks for real sites are in [
 | `src/engine/` | Paxa PoopeyASR port (`paxa/`, from `infer.py`), model loading, pause detection |
 | `src/content/` | Finds the field, shows the bubble, types each phrase (`execCommand('insertText')`, so the page's undo works) |
 | `src/shared/text.ts` | Voice commands and tidying (spaces between phrases and between Thai and English, English capitals) |
-| `src/shared/cleanup/` | Rule-based cleanup of each phrase ([docs/cleanup.md](docs/cleanup.md)): rules, word lists, Thai numbers, sync storage |
+| `src/shared/cleanup/` | Rule-based cleanup of each phrase ([docs/cleanup.md](docs/cleanup.md)): rules, word lists, Thai numbers, sync storage, the medical term pack (`medical.ts`, generated `medical-data.ts`) |
+| `scripts/medical/` | Makes and measures the medical term pack from the model's own output ([README](scripts/medical/README.md)) |
 | `src/pages/` | Popup, settings, microphone setup, About and licences |
 | `scripts/paxa/` | Converting Paxa's weights to ONNX (`export_onnx.py`) and checking them against PyTorch |
 

@@ -2,7 +2,7 @@
   "name": "phut",
   "description": "Phut: Thai and English voice typing in Chrome, with speech recognition that runs on your computer",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
@@ -11,7 +11,12 @@
     "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts",
     "package": "node scripts/package.mjs",
     "test": "vitest run",
-    "e2e": "node --test e2e/*.test.mjs"
+    "e2e": "node --test e2e/*.test.mjs",
+    "medical": "node scripts/medical/synth.mjs && node scripts/medical/hear.mjs && node scripts/medical/build.mjs && node scripts/medical/evaluate.mjs",
+    "medical:synth": "node scripts/medical/synth.mjs",
+    "medical:hear": "node scripts/medical/hear.mjs",
+    "medical:build": "node scripts/medical/build.mjs",
+    "medical:eval": "node scripts/medical/evaluate.mjs"
   },
   "dependencies": {
     "onnxruntime-web": "1.31.1"
